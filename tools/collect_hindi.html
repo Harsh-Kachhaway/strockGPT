@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PenGPT Hindi Collector</title>
+<style>
+  body { font-family: system-ui, "Nirmala UI", sans-serif; max-width: 960px; margin: 24px auto; padding: 0 16px; background: #fafafa; color: #111; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .word-box { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .prompt { font-size: 44px; font-weight: 600; letter-spacing: 1px; }
+  .stats { font-size: 14px; color: #555; }
+  canvas { width: 100%; max-width: 960px; aspect-ratio: 4 / 1; background: #fff; border: 2px solid #222; border-radius: 10px; touch-action: none; cursor: crosshair; display: block; }
+  button { padding: 9px 15px; border: 1px solid #ccc; border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px; }
+  button.primary { background: #1a237e; color: #fff; border-color: #1a237e; font-weight: 600; }
+  button:hover { opacity: 0.9; }
+  input { padding: 7px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+</style>
+</head>
+<body>
+  <div class="row">
+    <label>Writer: <input id="author" value="harsh" size="10" /></label>
+    <label>Custom word: <input id="custom" placeholder="optional Hindi word" size="16" /></label>
+    <button id="useCustom">Set Word</button>
+    <span class="stats" id="progress"></span>
+  </div>
+
+  <div class="word-box">
+    <div class="prompt" id="prompt"></div>
+    <div class="stats" id="savedCount">Saved: 0</div>
+  </div>
+
+  <canvas id="pad" width="1000" height="250"></canvas>
+
+  <div class="row" style="margin-top:12px;">
+    <button id="undo">Undo Stroke (Z)</button>
+    <button id="clear">Clear (C)</button>
+    <button id="skip">Skip</button>
+    <button class="primary" id="next">Save &amp; Next (Enter / Space)</button>
+    <button id="download" style="margin-left:auto;">Download mine_hi.json</button>
+    <button id="reset">Reset Saved</button>
+  </div>
+
+<script>
+const WORDS = [
+  "कमल","घर","जल","मन","नल","फल","रथ","सब","हम","कल",
+  "राम","नाम","काम","पानी","किताब","दिल","नीला","फूल","सूरज","पेड़",
+  "मेरा","पैसा","ओस","कौन","कृपा","खेल","गाँव","घड़ी","चाँद","छत",
+  "झील","टमाटर","ठंड","डगर","ढक्कन","धूप","भाई","याद","वन","शहर",
+  "हवा","नमस्ते","भारत","ज्ञान","प्रेम"
+];
+const KEY = "pengpt_hindi_v1";
+const canvas = document.getElementById("pad");
+const ctx = canvas.getContext("2d");
+const ASPECT = canvas.width / canvas.height; // 4
+
+let saved = JSON.parse(localStorage.getItem(KEY) || "[]");
+let idx = Math.min(saved.length, WORDS.length - 1);
+let overrideWord = "";
+let strokes = [];
+let drawing = false;
+
+const currentWord = () => (overrideWord || WORDS[idx] || "").trim();
+
+function render() {
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // Guide lines: top bar (shirorekha) at 35%, baseline at 72%
+  ctx.save();
+  ctx.strokeStyle = "#e0e7ff";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath(); ctx.moveTo(0, h * 0.35); ctx.lineTo(w, h * 0.35); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = "#e5e7eb";
+  ctx.beginPath(); ctx.moveTo(0, h * 0.72); ctx.lineTo(w, h * 0.72); ctx.stroke();
+  ctx.restore();
+
+  ctx.strokeStyle = "#111";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const st of strokes) {
+    if (!st.length) continue;
+    ctx.beginPath();
+    ctx.moveTo(st[0][0] * w, st[0][1] * h);
+    if (st.length === 1) ctx.lineTo(st[0][0] * w + 0.5, st[0][1] * h);
+    for (let i = 1; i < st.length; i++) ctx.lineTo(st[i][0] * w, st[i][1] * h);
+    ctx.stroke();
+  }
+  document.getElementById("prompt").textContent = currentWord() || "(Done! Download JSON)";
+  document.getElementById("progress").textContent = `Word ${Math.min(idx + 1, WORDS.length)} / ${WORDS.length}`;
+  document.getElementById("savedCount").textContent = `Saved: ${saved.length}`;
+}
+
+function pos(e) {
+  const r = canvas.getBoundingClientRect();
+  const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+  return [Number(x.toFixed(4)), Number(y.toFixed(4))];
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  canvas.setPointerCapture(e.pointerId);
+  drawing = true;
+  strokes.push([pos(e)]);
+  render();
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!drawing) return;
+  const p = pos(e), st = strokes[strokes.length - 1], last = st[st.length - 1];
+  if (Math.hypot((p[0] - last[0]) * ASPECT, p[1] - last[1]) > 0.004) {
+    st.push(p);
+    render();
+  }
+});
+function endStroke() { drawing = false; }
+canvas.addEventListener("pointerup", endStroke);
+canvas.addEventListener("pointercancel", endStroke);
+
+function saveAndNext() {
+  const word = currentWord();
+  if (!word || !strokes.length) return;
+  const points = [];
+  for (const st of strokes) {
+    for (const [x, y] of st) points.push([x, y, 1]);
+    const [lx, ly] = st[st.length - 1];
+    points.push([lx, ly, 0]);
+  }
+  saved.push({
+    metadata: {
+      author: (document.getElementById("author").value || "harsh").trim().toLowerCase(),
+      asciiSequence: word,
+      pointCount: points.length,
+      strokeCount: strokes.length,
+      aspectRatio: ASPECT
+    },
+    points
+  });
+  localStorage.setItem(KEY, JSON.stringify(saved));
+  strokes = [];
+  if (overrideWord) { overrideWord = ""; document.getElementById("custom").value = ""; }
+  else if (idx < WORDS.length - 1) idx++;
+  render();
+}
+
+document.getElementById("undo").onclick = () => { strokes.pop(); render(); };
+document.getElementById("clear").onclick = () => { strokes = []; render(); };
+document.getElementById("skip").onclick = () => { strokes = []; overrideWord = ""; if (idx < WORDS.length - 1) idx++; render(); };
+document.getElementById("next").onclick = saveAndNext;
+document.getElementById("useCustom").onclick = () => { overrideWord = document.getElementById("custom").value.trim(); render(); };
+document.getElementById("download").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(saved)], { type: "application/json" }));
+  a.download = "mine_hi.json";
+  a.click();
+};
+document.getElementById("reset").onclick = () => {
+  if (confirm("Clear all saved Hindi words?")) { saved = []; localStorage.removeItem(KEY); idx = 0; strokes = []; render(); }
+};
+window.addEventListener("keydown", (e) => {
+  if (document.activeElement.tagName === "INPUT") return;
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); saveAndNext(); }
+  else if (e.key.toLowerCase() === "z") { strokes.pop(); render(); }
+  else if (e.key.toLowerCase() === "c") { strokes = []; render(); }
+});
+render();
+</script>
+</body>
+</html>

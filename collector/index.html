@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>PenGPT Handwriting Collector</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>PenGPT Handwriting Collector</h1>
+        <p>Write on touch, stylus, or mouse — auto-saved locally</p>
+      </div>
+      <label class="writer-box">
+        <span>Writer:</span>
+        <input id="writer" type="text" value="harsh" placeholder="yourname" autocomplete="off" />
+      </label>
+    </header>
+
+    <nav class="tabs" aria-label="Wordbank track">
+      <button class="tab active" data-mode="english">English (593)</button>
+      <button class="tab" data-mode="hindi">Hindi (674)</button>
+      <button class="tab" data-mode="mixed">Both (1,267)</button>
+      <button class="tab" data-mode="custom">Custom</button>
+    </nav>
+
+    <section class="card">
+      <div class="prompt-header">
+        <span class="badge" id="badge">English</span>
+        <span id="counter">Word 1 / 593</span>
+      </div>
+
+      <div class="prompt-word" id="promptWord">—</div>
+
+      <div class="custom-row hidden" id="customRow">
+        <input id="customInput" type="text" placeholder="Type any single English or Hindi word..." />
+        <button class="small primary" id="setCustomBtn">Use Word</button>
+      </div>
+
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+
+      <div class="nav-row">
+        <div>
+          <button class="small" id="prevBtn">← Prev</button>
+          <button class="small danger" id="deleteLastBtn">Delete Last Saved</button>
+        </div>
+        <div class="jump" id="jumpBox">
+          <span>Jump #</span>
+          <input id="jumpInput" type="number" min="1" value="1" />
+          <button class="small" id="jumpBtn">Go</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="canvas-wrap">
+      <canvas id="pad" width="1000" height="250"></canvas>
+      <div class="hint">
+        <span id="guideHint">Keep lowercase between dashed x-height &amp; baseline</span>
+        <span id="strokeInfo">0 strokes</span>
+      </div>
+    </section>
+
+    <section class="actions">
+      <button id="undoBtn">Undo (Z)</button>
+      <button id="clearBtn">Clear (C)</button>
+      <button id="skipBtn">Skip</button>
+      <button class="primary" id="saveBtn">Save &amp; Next →</button>
+    </section>
+
+    <section class="card export-card">
+      <div class="export-stats">
+        <strong id="savedTotal">Saved: 0 words</strong>
+        <span id="savedBreakdown">English: 0 • Hindi: 0</span>
+      </div>
+      <div class="export-buttons">
+        <button id="dlEnglishBtn">Download English JSON</button>
+        <button id="dlHindiBtn">Download Hindi JSON</button>
+        <button id="dlAllBtn">Download All JSON</button>
+        <button id="shareBtn" class="hidden">Share File (Mobile)</button>
+        <button id="resetBtn" class="danger">Reset Saved</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="wordbanks.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
