@@ -12,10 +12,10 @@
       }
     } catch (e) {}
   </script>
-  <title>PenGPT Notebook</title>
+  <title>PenGPT Studio</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
-<body>
+<body class="preload">
   <div class="studio-shell" id="studioShell">
     <!-- Left Morphing Sidebar (Slim rail <-> Full Studio Sidebar) -->
     <aside id="leftSidebar" class="left-sidebar is-open" aria-label="Workspace Sidebar">
@@ -41,7 +41,7 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="m2 2 7.586 7.586"/></svg>
             </div>
             <div class="sb-titles">
-              <span class="sb-name">PenGPT</span>
+              <span class="sb-name">PenGPT Studio</span>
               <span class="sb-sub" id="statusPill">Ready</span>
             </div>
           </div>
@@ -161,7 +161,7 @@
         <div id="pagesColumn" class="pages-column"></div>
       </div>
 
-      <!-- Minimal Bottom Prompt Bar -->
+      <!-- Minimal Gemini-style Bottom Prompt Bar (Ask AI) -->
       <div class="compose-dock">
         <div class="compose-bar">
           <div class="compose-input-row">
@@ -173,40 +173,36 @@
             <button id="writeBtn" class="write-btn" type="button">Write</button>
           </div>
           <div class="compose-footer">
-            <div class="mode-pills" role="tablist">
-              <button class="mode-tab active" data-mode="ai" type="button">Ask AI</button>
-              <button class="mode-tab" data-mode="markdown" type="button">Markdown</button>
-              <button class="mode-tab" data-mode="demo" type="button">Demo</button>
-            </div>
+            <span class="compose-hint">Ask anything — written live on your notebook</span>
             <span class="model-corner-chip" id="activeContext" title="Active AI & PenGPT model">Ollama · hand.pt</span>
           </div>
         </div>
       </div>
     </main>
 
-    <!-- Right Morphing Live Markdown Preview Panel (Slim rail <-> Full Preview Card) -->
-    <aside id="liveMdPanel" class="right-md-panel" aria-label="Live Generated Markdown Preview">
-      <button id="mdPanelToggle" class="md-rail-handle" type="button" title="Open Live Markdown Preview">
+    <!-- Right Morphing AI Notes Panel (Floating slim capsule <-> Full Preview Card) -->
+    <aside id="liveMdPanel" class="right-md-panel" aria-label="AI Notes">
+      <button id="mdPanelToggle" class="md-rail-handle" type="button" title="Open AI Notes">
         <span class="pulse-dot" id="mdPulseDot"></span>
-        <span class="md-rail-text">LIVE MARKDOWN</span>
+        <span class="md-rail-text">AI NOTES</span>
       </button>
 
       <div class="md-panel-expanded">
         <div class="md-panel-head">
           <div class="md-head-title">
             <span class="pulse-dot" id="mdPulseDotOpen"></span>
-            <span>Live Markdown Preview</span>
+            <span>AI Notes</span>
           </div>
           <div class="md-head-actions">
-            <button id="mdRawToggleBtn" class="mini-chip" type="button" title="Toggle Rendered vs Raw Markdown">Raw</button>
-            <button id="mdCopyBtn" class="mini-chip" type="button" title="Copy Markdown">Copy</button>
-            <button id="mdCloseBtn" class="icon-chip" type="button" title="Collapse panel" aria-label="Collapse panel">
+            <button id="mdRawToggleBtn" class="mini-chip" type="button" title="Toggle Formatted vs Raw Text">Raw</button>
+            <button id="mdCopyBtn" class="mini-chip" type="button" title="Copy Notes">Copy</button>
+            <button id="mdCloseBtn" class="icon-chip" type="button" title="Collapse AI Notes" aria-label="Collapse AI Notes">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
             </button>
           </div>
         </div>
         <div id="mdPreviewBody" class="md-preview-body">
-          <div class="md-empty">Ask a question or stream Markdown to watch live formatted notes appear here.</div>
+          <div class="md-empty">Ask a question to watch structured AI notes stream here alongside your handwriting.</div>
         </div>
         <pre id="mdRawBody" class="md-raw-body hidden"></pre>
       </div>

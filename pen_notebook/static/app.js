@@ -27,7 +27,6 @@ function newSessionId() {
 
 const state = {
   sessionId: newSessionId(),
-  mode: "ai", // ai | markdown | demo
   spread2: true,
   streaming: false,
   controller: null,
@@ -224,17 +223,10 @@ function setStatus(text, kind = "") {
 }
 
 function updateContextLabel() {
-  const ckpt = els.checkpointSelect.value || "hand.pt";
   const writer = els.writerSelect.value || "default";
-  if (state.mode === "markdown") {
-    els.activeContext.textContent = `Markdown · ${ckpt} (${writer})`;
-  } else if (state.mode === "demo") {
-    els.activeContext.textContent = `Demo · ${ckpt} (${writer})`;
-  } else {
-    const pName = els.providerSelect.options[els.providerSelect.selectedIndex]?.textContent?.split(" ")[0] || els.providerSelect.value;
-    const mName = getSelectedModel();
-    els.activeContext.textContent = `${pName}${mName ? ` · ${mName}` : ""} · ${writer}`;
-  }
+  const pName = els.providerSelect.options[els.providerSelect.selectedIndex]?.textContent?.split(" ")[0] || els.providerSelect.value;
+  const mName = getSelectedModel();
+  els.activeContext.textContent = `${pName}${mName ? ` · ${mName}` : ""} · ${writer}`;
 }
 
 function updateSpreadLayout() {
@@ -461,7 +453,7 @@ function renderLiveMarkdown() {
   if (!state.rawMarkdown.trim()) {
     const empty = document.createElement("div");
     empty.className = "md-empty";
-    empty.textContent = "Ask a question or stream Markdown to watch live formatted notes appear here.";
+    empty.textContent = "Ask a question to watch structured AI notes stream here alongside your handwriting.";
     body.appendChild(empty);
     return;
   }
@@ -758,33 +750,23 @@ async function startWriting() {
     return;
   }
   const promptText = els.promptInput.value;
-  if (state.mode !== "demo" && !promptText.trim()) return;
+  if (!promptText.trim()) return;
 
   if (state.controller) state.controller.abort();
   state.controller = new AbortController();
 
   if (!state.pages.length) createPage(0);
   if (state.rawMarkdown.trim()) state.rawMarkdown += "\n\n---\n\n";
-  if (state.mode === "ai" && promptText.trim()) {
-    state.rawMarkdown += `Q: ${promptText.trim()}\n\n`;
-  }
+  state.rawMarkdown += `Q: ${promptText.trim()}\n\n`;
   renderLiveMarkdown();
 
   setWritingUI(true);
   setStatus(`Writing (P${state.pages.length})...`, "writing");
   scheduleTick();
 
-  const provider =
-    state.mode === "markdown"
-      ? "markdown"
-      : state.mode === "demo"
-      ? "demo"
-      : els.providerSelect.value;
-
-  if (state.mode === "ai") {
-    els.promptInput.value = "";
-    autoResizeTextarea();
-  }
+  const provider = els.providerSelect.value;
+  els.promptInput.value = "";
+  autoResizeTextarea();
 
   try {
     const res = await fetch("/api/stream", {
@@ -1116,31 +1098,6 @@ function autoResizeTextarea() {
   ta.style.height = Math.min(ta.scrollHeight, 140) + "px";
 }
 
-function setMode(newMode) {
-  state.mode = newMode;
-  document.querySelectorAll(".mode-tab").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.mode === newMode);
-  });
-  const isMd = newMode === "markdown";
-  els.promptInput.classList.toggle("mono", isMd);
-  if (newMode === "ai") {
-    els.promptInput.placeholder = "Write your question here...";
-    if (!els.promptInput.value.trim() || els.promptInput.value === state.defaults.md) {
-      els.promptInput.value = state.defaults.prompt;
-    }
-  } else if (newMode === "markdown") {
-    els.promptInput.placeholder = "Paste or write structured Markdown (# Heading, - bullets, 1. steps, > quote)...";
-    if (!els.promptInput.value.trim() || els.promptInput.value === state.defaults.prompt) {
-      els.promptInput.value = state.defaults.md;
-    }
-  } else {
-    els.promptInput.placeholder = "Click Write to stream the structured Markdown demo...";
-    els.promptInput.value = state.defaults.md;
-  }
-  autoResizeTextarea();
-  updateContextLabel();
-}
-
 // ---------- Morphing Panels & Events ----------
 
 function setSidebarOpen(open) {
@@ -1203,17 +1160,10 @@ els.exportSvgBtn.onclick = exportSvg;
 els.writeBtn.onclick = startWriting;
 els.promptInput.addEventListener("input", autoResizeTextarea);
 els.promptInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey && state.mode !== "markdown") {
-    e.preventDefault();
-    startWriting();
-  } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+  if (e.key === "Enter" && !e.shiftKey) {
     e.preventDefault();
     startWriting();
   }
-});
-
-document.querySelectorAll(".mode-tab").forEach((btn) => {
-  btn.onclick = () => setMode(btn.dataset.mode);
 });
 
 els.providerSelect.onchange = () => { applyProviderFields(); saveSettings(); };
@@ -1299,6 +1249,8 @@ async function init() {
   const res = await fetch("/api/info");
   const info = await res.json();
   state.defaults = { prompt: info.default_prompt, md: info.default_markdown };
+  els.promptInput.value = state.defaults.prompt;
+  autoResizeTextarea();
 
   els.checkpointSelect.innerHTML = "";
   for (const ck of info.checkpoints || []) {
@@ -1327,11 +1279,18 @@ async function init() {
     populateModelsDropdown(info.ollama_models, savedModel);
   }
 
-  setMode("ai");
   redrawAllPages();
   updateSpreadLayout();
+  updateContextLabel();
   previewCurrentWriter();
   setStatus("Ready");
+
+  requestAnimationFrame(() => {
+    document.body.classList.remove("preload");
+  });
 }
 
-init().catch((err) => setStatus(`Init error: ${err.message}`, "error"));
+init().catch((err) => {
+  document.body.classList.remove("preload");
+  setStatus(`Init error: ${err.message}`, "error");
+});

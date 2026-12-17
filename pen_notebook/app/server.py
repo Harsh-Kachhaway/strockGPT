@@ -22,7 +22,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 CHECKPOINTS_DIR = ROOT_DIR / "checkpoints"
 STATIC_DIR = ROOT_DIR / "static"
 
-app = FastAPI(title="PenGPT Notebook")
+app = FastAPI(title="PenGPT Studio")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 

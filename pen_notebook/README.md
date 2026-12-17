@@ -1,4 +1,4 @@
-# PenGPT Notebook
+# PenGPT Studio
 
 A polished, standalone handwriting notebook powered by the **original PenGPT** (`.pt` checkpoints, `PenTransformer`, `ScribeTokenizer`, and `ByteTokenizer`), a fast float32 word-inference engine, structured Markdown layout, and streaming support for both **local LLMs** and **cloud APIs**.
 
