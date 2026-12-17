@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PenGPT Notebook</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Clean, uncluttered top bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">&#9998;</div>
+        <span class="brand-name">PenGPT Notebook</span>
+        <span class="status-pill" id="statusPill">Loading...</span>
+      </div>
+
+      <div class="top-actions">
+        <select id="paperSelect" class="pill-select" title="Paper style">
+          <option value="ruled">Ruled Paper</option>
+          <option value="dotted">Dotted Grid</option>
+          <option value="blank">Plain Cream</option>
+        </select>
+        <button id="sourceBtn" class="icon-btn" title="Toggle live Markdown source">Markdown</button>
+        <button id="settingsBtn" class="icon-btn" title="Model & API Settings">Settings</button>
+        <button id="exportSvgBtn" class="icon-btn" title="Download SVG">Save SVG</button>
+        <button id="clearBtn" class="icon-btn" title="Clear page">Clear</button>
+      </div>
+    </header>
+
+    <!-- Center stage: Notebook Pages -->
+    <main class="workspace">
+      <div id="pagesColumn" class="pages-column"></div>
+
+      <!-- Optional floating Markdown source preview -->
+      <aside id="sourceDrawer" class="source-drawer hidden">
+        <div class="drawer-header">
+          <span>Live Markdown Source</span>
+          <button id="closeSourceBtn" class="drawer-close" aria-label="Close">&times;</button>
+        </div>
+        <div id="sourceBody" class="source-body">Waiting for notes...</div>
+      </aside>
+    </main>
+
+    <!-- Floating bottom compose bar -->
+    <div class="compose-dock">
+      <div class="compose-bar">
+        <div class="compose-top">
+          <div class="mode-tabs" role="tablist">
+            <button class="mode-tab active" data-mode="ai">Ask AI</button>
+            <button class="mode-tab" data-mode="markdown">Write Markdown</button>
+            <button class="mode-tab" data-mode="demo">Demo</button>
+          </div>
+          <span class="active-context" id="activeContext">Ollama • harsh.pt</span>
+        </div>
+
+        <div class="compose-input-row">
+          <textarea
+            id="promptInput"
+            rows="1"
+            placeholder="Ask AI to write structured notes on your notebook page..."
+          ></textarea>
+          <button id="writeBtn" class="write-btn">Write</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Settings Drawer -->
+    <div id="settingsBackdrop" class="backdrop hidden"></div>
+    <aside id="settingsDrawer" class="settings-drawer hidden" aria-label="Notebook Settings">
+      <div class="drawer-header">
+        <span>Notebook Settings</span>
+        <button id="closeSettingsBtn" class="drawer-close" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="settings-scroll">
+        <section class="setting-group">
+          <h2 class="setting-title">AI Provider (Local &amp; APIs)</h2>
+          <div class="field">
+            <label for="providerSelect">Provider</label>
+            <select id="providerSelect">
+              <option value="ollama">Ollama (Local)</option>
+              <option value="local_openai">LM Studio / Local OpenAI Server</option>
+              <option value="openai">OpenAI / OpenAI-Compatible API</option>
+              <option value="anthropic">Anthropic Claude API</option>
+              <option value="gemini">Google Gemini API</option>
+            </select>
+          </div>
+
+          <div class="field" id="baseUrlField">
+            <label for="baseUrlInput">Endpoint URL</label>
+            <input id="baseUrlInput" type="text" placeholder="http://127.0.0.1:11434" />
+          </div>
+
+          <div class="field" id="apiKeyField">
+            <label for="apiKeyInput">API Key <span>Stored locally in browser</span></label>
+            <input id="apiKeyInput" type="password" placeholder="Optional if set in env var" autocomplete="off" />
+          </div>
+
+          <div class="field">
+            <label for="modelInput">Model</label>
+            <div class="input-with-btn">
+              <select id="modelSelect" class="hidden"></select>
+              <input id="modelInput" type="text" placeholder="e.g. qwen2.5:latest" />
+              <button id="refreshModelsBtn" class="mini-btn" type="button">Refresh</button>
+            </div>
+            <p class="hint" id="providerHint">Connects to local Ollama at http://127.0.0.1:11434.</p>
+          </div>
+        </section>
+
+        <section class="setting-group">
+          <h2 class="setting-title">PenGPT Handwriting</h2>
+          <div class="row2">
+            <div class="field">
+              <label for="checkpointSelect">Checkpoint</label>
+              <select id="checkpointSelect"></select>
+            </div>
+            <div class="field">
+              <label for="writerSelect">Writer Style</label>
+              <select id="writerSelect"></select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="engineSelect">Inference Engine</label>
+            <select id="engineSelect">
+              <option value="fast">Fast Original PenGPT (Optimized)</option>
+              <option value="reference">Reference PyTorch (pengpt.py)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="speedRange">Pen Speed <span id="speedVal">10x</span></label>
+            <input id="speedRange" type="range" min="2" max="25" step="1" value="10" />
+          </div>
+
+          <div class="row2">
+            <div class="field">
+              <label for="tempRange">Style Variation <span id="tempVal">0.45</span></label>
+              <input id="tempRange" type="range" min="0" max="1.0" step="0.05" value="0.45" />
+            </div>
+            <div class="field">
+              <label for="jitterRange">Human Drift <span id="jitterVal">1.0</span></label>
+              <input id="jitterRange" type="range" min="0" max="1.8" step="0.1" value="1.0" />
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

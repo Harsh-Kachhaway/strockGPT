@@ -1,0 +1,1 @@
+"""PenGPT Notebook application package."""

@@ -1,0 +1,26 @@
+[project]
+name = "pen-notebook"
+version = "1.0.0"
+description = "Polished PenGPT AI Notebook with fast original-checkpoint inference, structured Markdown layout, and local/API LLM streaming"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.4",
+    "numpy",
+    "pyarrow",
+    "matplotlib",
+    "fastapi",
+    "uvicorn",
+    "httpx",
+    "pydantic>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "Pillow>=10.1", "scipy"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
