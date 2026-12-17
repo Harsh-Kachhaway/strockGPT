@@ -55,7 +55,7 @@ class EngineManager:
                 available = self.list_checkpoints()
                 if not available:
                     raise RuntimeError(f"No .pt checkpoints found in {CHECKPOINTS_DIR}")
-                target = "harsh.pt" if "harsh.pt" in available else available[0]
+                target = "hand.pt" if "hand.pt" in available else ("harsh.pt" if "harsh.pt" in available else available[0])
             resolved = self.resolve_path(target)
             key = str(resolved)
             if key not in self._cache:
@@ -128,6 +128,21 @@ class ModelsQueryRequest(BaseModel):
     api_key: str = ""
 
 
+class PreviewWriterRequest(BaseModel):
+    checkpoint: str = ""
+    writer: str = ""
+    text: str = "The quick brown fox"
+    temperature: float = 0.40
+    seed: int = 42
+
+
+def _ordered_writers(eng: FastPenEngine) -> list[str]:
+    writers = eng.available_writers()
+    if "sam" in writers:
+        return ["sam"] + [w for w in writers if w != "sam"]
+    return writers
+
+
 def _sse(event: str, payload: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
@@ -144,7 +159,7 @@ async def get_info():
     return {
         "checkpoint": ckpt_name,
         "checkpoints": ENGINES.list_checkpoints(),
-        "writers": eng.available_writers(),
+        "writers": _ordered_writers(eng),
         "default_writer": eng.resolve_writer(""),
         "max_text_length": eng.max_text_length,
         "ollama_models": ollama_models,
@@ -167,10 +182,30 @@ def switch_checkpoint(req: CheckpointSwitchRequest):
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {
         "checkpoint": ckpt_name,
-        "writers": eng.available_writers(),
+        "writers": _ordered_writers(eng),
         "default_writer": eng.resolve_writer(""),
         "max_text_length": eng.max_text_length,
     }
+
+
+@app.post("/api/preview_writer")
+def preview_writer(req: PreviewWriterRequest):
+    import numpy as np
+
+    _, eng = ENGINES.get(req.checkpoint or None)
+    writer = eng.resolve_writer(req.writer)
+    words = [w for w in (req.text or "The quick brown fox").strip().split() if w][:6]
+    rng = np.random.default_rng(req.seed)
+    res = eng.generate_batch(words, writer=writer, temperature=req.temperature, rng=rng)
+    layout = NotebookLayout(jitter=0.6, seed=req.seed)
+    layout.y = 0.56
+    layout.x = 0.25
+    layout.line_start_x = layout.x
+    strokes = []
+    for w, (pts, _) in zip(words, res):
+        sts, _ = layout.place_word(pts, w, scale=1.0)
+        strokes.extend(sts)
+    return {"writer": writer, "strokes": strokes}
 
 
 @app.post("/api/models")

@@ -15,6 +15,7 @@ CHECKPOINTS = ROOT / "checkpoints"
 @pytest.mark.parametrize(
     "ckpt_name,writer,word",
     [
+        ("hand.pt", "sam", "Hello"),
         ("cursive.pt", "sam", "Hello"),
         ("harsh.pt", "harsh", "Notebook"),
         ("hindi.pt", "harsh", "नमस्ते"),

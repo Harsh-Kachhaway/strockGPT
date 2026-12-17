@@ -1,24 +1,25 @@
-// Notebook geometry constants matching app/layout.py
-const PAGE_W = 7.4;
-const PAGE_H = 10.6;
-const MARGIN_LEFT = 0.68;
-const MARGIN_TOP = 0.72;
-const LINE_HEIGHT = 0.365;
+// Notebook geometry constants matching app/layout.py (dense ~33 lines/page, neat small lettering)
+const PAGE_W = 8.4;
+const PAGE_H = 11.8;
+const MARGIN_LEFT = 0.66;
+const MARGIN_TOP = 0.64;
+const LINE_HEIGHT = 0.32;
 
-// Logical canvas size (HiDPI scaled on render)
-const CSS_W = 820;
+const CSS_W = 700;
 const SCALE = CSS_W / PAGE_W;
 const CSS_H = Math.round(PAGE_H * SCALE);
 
 const PROVIDER_DEFAULTS = {
-  ollama: { url: "http://127.0.0.1:11434", model: "", needsKey: false, hint: "Local Ollama server (auto-detects installed models)." },
-  local_openai: { url: "http://127.0.0.1:1234/v1", model: "local-model", needsKey: false, hint: "LM Studio, llama.cpp server, or vLLM OpenAI endpoint." },
-  openai: { url: "https://api.openai.com/v1", model: "gpt-4o-mini", needsKey: true, hint: "OpenAI or compatible cloud API (Groq, DeepSeek, OpenRouter)." },
+  ollama: { url: "http://127.0.0.1:11434", model: "", needsKey: false, hint: "Local Ollama server (auto-detects models)." },
+  local_openai: { url: "http://127.0.0.1:1234/v1", model: "local-model", needsKey: false, hint: "LM Studio, llama.cpp server, or vLLM." },
+  openai: { url: "https://api.openai.com/v1", model: "gpt-4o-mini", needsKey: true, hint: "OpenAI or compatible cloud API." },
   anthropic: { url: "https://api.anthropic.com", model: "claude-3-5-haiku-latest", needsKey: true, hint: "Anthropic Claude Messages API." },
   gemini: { url: "https://generativelanguage.googleapis.com", model: "gemini-2.5-flash", needsKey: true, hint: "Google Gemini generateContent API." },
 };
 
-const STORAGE_KEY = "pengpt_notebook_settings_v1";
+const SETTINGS_KEY = "pengpt_notebook_settings_v3";
+const HISTORY_KEY = "pengpt_saved_notebooks_v1";
+const darkMedia = window.matchMedia("(prefers-color-scheme: dark)");
 
 function newSessionId() {
   return "nb_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
@@ -27,6 +28,7 @@ function newSessionId() {
 const state = {
   sessionId: newSessionId(),
   mode: "ai", // ai | markdown | demo
+  spread2: true,
   streaming: false,
   controller: null,
   pages: [], // { sheet, canvas, ctx, strokes: [] }
@@ -35,24 +37,47 @@ const state = {
   activePtIdx: 1,
   wordCount: 0,
   lastScrolledPage: -1,
+  rawMarkdown: "",
+  mdShowRaw: false,
+  allWriters: [],
+  starredWriters: [],
+  savedNotebooks: loadHistory(),
+  previewAbort: null,
   defaults: { prompt: "", md: "" },
   saved: loadSettings(),
 };
 
 const els = {
+  leftSidebar: document.getElementById("leftSidebar"),
+  openSidebarBtn: document.getElementById("openSidebarBtn"),
+  closeSidebarBtn: document.getElementById("closeSidebarBtn"),
+  railNewBtn: document.getElementById("railNewBtn"),
+  railThemeBtn: document.getElementById("railThemeBtn"),
+  toggleSearchBtn: document.getElementById("toggleSearchBtn"),
+  notebookSearchWrap: document.getElementById("notebookSearchWrap"),
+  notebookSearchInput: document.getElementById("notebookSearchInput"),
+  newNotebookBtn: document.getElementById("newNotebookBtn"),
+  notebookHistoryList: document.getElementById("notebookHistoryList"),
+  historyCount: document.getElementById("historyCount"),
   statusPill: document.getElementById("statusPill"),
   paperSelect: document.getElementById("paperSelect"),
-  sourceBtn: document.getElementById("sourceBtn"),
-  settingsBtn: document.getElementById("settingsBtn"),
+  paperToneSelect: document.getElementById("paperToneSelect"),
+  spreadBtn: document.getElementById("spreadBtn"),
   exportSvgBtn: document.getElementById("exportSvgBtn"),
-  clearBtn: document.getElementById("clearBtn"),
+  themeBtn: document.getElementById("themeBtn"),
   pagesColumn: document.getElementById("pagesColumn"),
-  sourceDrawer: document.getElementById("sourceDrawer"),
-  closeSourceBtn: document.getElementById("closeSourceBtn"),
-  sourceBody: document.getElementById("sourceBody"),
-  settingsBackdrop: document.getElementById("settingsBackdrop"),
-  settingsDrawer: document.getElementById("settingsDrawer"),
-  closeSettingsBtn: document.getElementById("closeSettingsBtn"),
+  liveMdPanel: document.getElementById("liveMdPanel"),
+  mdPanelToggle: document.getElementById("mdPanelToggle"),
+  mdCloseBtn: document.getElementById("mdCloseBtn"),
+  mdPulseDot: document.getElementById("mdPulseDot"),
+  mdPulseDotOpen: document.getElementById("mdPulseDotOpen"),
+  mdRawToggleBtn: document.getElementById("mdRawToggleBtn"),
+  mdCopyBtn: document.getElementById("mdCopyBtn"),
+  mdPreviewBody: document.getElementById("mdPreviewBody"),
+  mdRawBody: document.getElementById("mdRawBody"),
+  tuneDock: document.getElementById("tuneDock"),
+  tuneTriggerBtn: document.getElementById("tuneTriggerBtn"),
+  tuneCloseBtn: document.getElementById("tuneCloseBtn"),
   providerSelect: document.getElementById("providerSelect"),
   baseUrlField: document.getElementById("baseUrlField"),
   baseUrlInput: document.getElementById("baseUrlInput"),
@@ -63,7 +88,14 @@ const els = {
   refreshModelsBtn: document.getElementById("refreshModelsBtn"),
   providerHint: document.getElementById("providerHint"),
   checkpointSelect: document.getElementById("checkpointSelect"),
+  writerCountLabel: document.getElementById("writerCountLabel"),
+  writerFilter: document.getElementById("writerFilter"),
   writerSelect: document.getElementById("writerSelect"),
+  prevWriterBtn: document.getElementById("prevWriterBtn"),
+  nextWriterBtn: document.getElementById("nextWriterBtn"),
+  randWriterBtn: document.getElementById("randWriterBtn"),
+  starWriterBtn: document.getElementById("starWriterBtn"),
+  writerPreviewCanvas: document.getElementById("writerPreviewCanvas"),
   engineSelect: document.getElementById("engineSelect"),
   speedRange: document.getElementById("speedRange"),
   speedVal: document.getElementById("speedVal"),
@@ -78,9 +110,18 @@ const els = {
 
 function loadSettings() {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
   } catch {
     return {};
+  }
+}
+
+function loadHistory() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
   }
 }
 
@@ -91,8 +132,13 @@ function saveSettings() {
     apiKeys: { ...(state.saved.apiKeys || {}), [els.providerSelect.value]: els.apiKeyInput.value },
     models: { ...(state.saved.models || {}), [els.providerSelect.value]: getSelectedModel() },
     paper: els.paperSelect.value,
+    paperTone: els.paperToneSelect.value,
+    spread2: state.spread2,
+    sidebarOpen: els.leftSidebar.classList.contains("is-open"),
+    mdOpen: els.liveMdPanel.classList.contains("is-open"),
     checkpoint: els.checkpointSelect.value,
     writer: els.writerSelect.value,
+    starredWriters: state.starredWriters,
     engine: els.engineSelect.value,
     speed: els.speedRange.value,
     temp: els.tempRange.value,
@@ -100,12 +146,70 @@ function saveSettings() {
   };
   state.saved = payload;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(payload));
   } catch {
     // ignore storage quota errors
   }
   updateContextLabel();
 }
+
+// ---------- Color Scheme (System / Dark / Light) ----------
+
+function getStoredScheme() {
+  try {
+    const v = localStorage.getItem("color-scheme");
+    return v === "dark" || v === "light" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function isDarkActive() {
+  const stored = getStoredScheme();
+  if (stored === "dark") return true;
+  if (stored === "light") return false;
+  return darkMedia.matches;
+}
+
+function isDarkPaper() {
+  const tone = els.paperToneSelect.value;
+  if (tone === "dark") return true;
+  if (tone === "cream") return false;
+  return isDarkActive();
+}
+
+function applyScheme(next) {
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  try {
+    if (next === "dark" || next === "light") {
+      localStorage.setItem("color-scheme", next);
+      meta.content = next;
+    } else {
+      localStorage.removeItem("color-scheme");
+      meta.content = "light dark";
+    }
+  } catch {
+    meta.content = next || "light dark";
+  }
+  updateThemeButton();
+  redrawAllPages();
+  if (els.leftSidebar.classList.contains("is-open")) previewCurrentWriter();
+}
+
+function updateThemeButton() {
+  const s = getStoredScheme();
+  const label = s === "dark" ? "Theme: Dark" : s === "light" ? "Theme: Light" : "Theme: Auto";
+  els.themeBtn.textContent = label;
+}
+
+function cycleTheme() {
+  const s = getStoredScheme();
+  if (s === null) applyScheme(darkMedia.matches ? "light" : "dark");
+  else if (s === "dark") applyScheme("light");
+  else applyScheme(null);
+}
+
+// ---------- Helpers ----------
 
 function getSelectedModel() {
   if (!els.modelSelect.classList.contains("hidden") && els.modelSelect.value) {
@@ -116,22 +220,31 @@ function getSelectedModel() {
 
 function setStatus(text, kind = "") {
   els.statusPill.textContent = text;
-  els.statusPill.className = "status-pill" + (kind ? ` ${kind}` : "");
+  els.statusPill.className = "sb-sub" + (kind ? ` ${kind}` : "");
 }
 
 function updateContextLabel() {
-  const ckpt = els.checkpointSelect.value || "harsh.pt";
+  const ckpt = els.checkpointSelect.value || "hand.pt";
   const writer = els.writerSelect.value || "default";
   if (state.mode === "markdown") {
-    els.activeContext.textContent = `Direct Markdown • ${ckpt} (${writer})`;
+    els.activeContext.textContent = `Markdown · ${ckpt} (${writer})`;
   } else if (state.mode === "demo") {
-    els.activeContext.textContent = `Demo Stream • ${ckpt} (${writer})`;
+    els.activeContext.textContent = `Demo · ${ckpt} (${writer})`;
   } else {
-    const pName = els.providerSelect.options[els.providerSelect.selectedIndex]?.textContent || els.providerSelect.value;
+    const pName = els.providerSelect.options[els.providerSelect.selectedIndex]?.textContent?.split(" ")[0] || els.providerSelect.value;
     const mName = getSelectedModel();
-    els.activeContext.textContent = `${pName}${mName ? ` (${mName})` : ""} • ${ckpt}`;
+    els.activeContext.textContent = `${pName}${mName ? ` · ${mName}` : ""} · ${writer}`;
   }
 }
+
+function updateSpreadLayout() {
+  const useTwo = state.spread2 && state.pages.length >= 2;
+  els.pagesColumn.classList.toggle("spread-2", useTwo);
+  els.spreadBtn.classList.toggle("active", state.spread2);
+  els.spreadBtn.textContent = state.spread2 ? "2-Page Spread" : "1-Page View";
+}
+
+// ---------- Notebook Pages & Dynamic Ink Canvas ----------
 
 function createPage(pageIdx) {
   const sheet = document.createElement("div");
@@ -157,6 +270,7 @@ function createPage(pageIdx) {
   const pageObj = { sheet, canvas, ctx, strokes: [] };
   state.pages.push(pageObj);
   drawPage(pageIdx);
+  updateSpreadLayout();
   return pageObj;
 }
 
@@ -179,7 +293,8 @@ function resetPages() {
 }
 
 function drawPaperBackground(ctx) {
-  ctx.fillStyle = "#fffdf8";
+  const dark = isDarkPaper();
+  ctx.fillStyle = dark ? "#111714" : "#fffdf8";
   ctx.fillRect(0, 0, CSS_W, CSS_H);
 
   const paper = els.paperSelect.value;
@@ -187,32 +302,30 @@ function drawPaperBackground(ctx) {
 
   ctx.save();
   if (paper === "ruled") {
-    // Classic red margin line
     const marginX = (MARGIN_LEFT - 0.12) * SCALE;
-    ctx.strokeStyle = "rgba(214, 69, 69, 0.22)";
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = dark ? "rgba(248, 113, 113, 0.22)" : "rgba(214, 69, 69, 0.22)";
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
     ctx.moveTo(marginX, 0);
     ctx.lineTo(marginX, CSS_H);
     ctx.stroke();
 
-    // Dense ruled horizontal lines aligned to NotebookLayout baselines (~25 lines/page)
-    ctx.strokeStyle = "rgba(67, 114, 196, 0.17)";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = dark ? "rgba(110, 231, 183, 0.11)" : "rgba(22, 163, 74, 0.15)";
+    ctx.lineWidth = 0.9;
     const step = LINE_HEIGHT * SCALE;
     const firstY = MARGIN_TOP * SCALE;
-    for (let y = firstY; y < CSS_H - 34; y += step) {
+    for (let y = firstY; y < CSS_H - 26; y += step) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(CSS_W, y);
       ctx.stroke();
     }
   } else if (paper === "dotted") {
-    ctx.fillStyle = "rgba(110, 113, 122, 0.26)";
+    ctx.fillStyle = dark ? "rgba(134, 239, 172, 0.20)" : "rgba(21, 128, 61, 0.22)";
     const step = (LINE_HEIGHT * 0.5) * SCALE;
-    for (let y = MARGIN_TOP * SCALE * 0.65; y < CSS_H - 28; y += step) {
-      for (let x = 26; x < CSS_W - 22; x += step) {
-        ctx.fillRect(x, y, 1.4, 1.4);
+    for (let y = MARGIN_TOP * SCALE * 0.65; y < CSS_H - 22; y += step) {
+      for (let x = 22; x < CSS_W - 18; x += step) {
+        ctx.fillRect(x, y, 1.2, 1.2);
       }
     }
   }
@@ -220,23 +333,39 @@ function drawPaperBackground(ctx) {
 }
 
 function strokeStyleFor(item) {
+  const dark = isDarkPaper();
   const { kind, bold, code } = item;
-  if (kind === "h1") return { color: "#121a59", width: 2.5 };
-  if (kind === "h2") return { color: "#162066", width: 2.2 };
-  if (kind === "h3") return { color: "#18236b", width: 2.0 };
-  if (kind === "question_badge") return { color: "rgba(155, 44, 44, 0.72)", width: 2.0 };
-  if (kind === "question") return { color: "#2b1c4e", width: bold ? 2.4 : 2.0 };
-  if (kind === "underline") return { color: "rgba(22, 32, 102, 0.78)", width: 1.6 };
-  if (kind === "quote_bar") return { color: "rgba(27, 37, 102, 0.44)", width: 2.3 };
-  if (kind === "rule") return { color: "rgba(27, 37, 102, 0.30)", width: 1.3 };
-  if (kind === "checkbox" || kind === "bullet" || kind === "subbullet") return { color: "#1b2566", width: 1.8 };
-  if (bold) return { color: "#0f164c", width: 2.5 };
-  if (code) return { color: "#1e3a5f", width: 1.85 };
-  return { color: "#1b2566", width: 1.85 };
+  if (dark) {
+    if (kind === "h1") return { color: "#86efac", width: 2.05 };
+    if (kind === "h2") return { color: "#a7f3d0", width: 1.8 };
+    if (kind === "h3") return { color: "#bbf7d0", width: 1.65 };
+    if (kind === "question_badge") return { color: "rgba(110, 231, 183, 0.78)", width: 1.75 };
+    if (kind === "question") return { color: "#bef264", width: bold ? 1.95 : 1.65 };
+    if (kind === "underline") return { color: "rgba(134, 239, 172, 0.72)", width: 1.35 };
+    if (kind === "quote_bar") return { color: "rgba(110, 231, 183, 0.45)", width: 2.0 };
+    if (kind === "rule") return { color: "rgba(134, 239, 172, 0.30)", width: 1.15 };
+    if (kind === "checkbox" || kind === "bullet" || kind === "subbullet") return { color: "#6ee7b7", width: 1.5 };
+    if (bold) return { color: "#f0fdf4", width: 2.05 };
+    if (code) return { color: "#6ee7b7", width: 1.5 };
+    return { color: "#dceee2", width: 1.5 };
+  }
+  if (kind === "h1") return { color: "#14532d", width: 2.05 };
+  if (kind === "h2") return { color: "#166534", width: 1.8 };
+  if (kind === "h3") return { color: "#15803d", width: 1.65 };
+  if (kind === "question_badge") return { color: "rgba(21, 128, 61, 0.78)", width: 1.75 };
+  if (kind === "question") return { color: "#0f3d23", width: bold ? 1.95 : 1.65 };
+  if (kind === "underline") return { color: "rgba(21, 128, 61, 0.72)", width: 1.35 };
+  if (kind === "quote_bar") return { color: "rgba(21, 128, 61, 0.44)", width: 2.0 };
+  if (kind === "rule") return { color: "rgba(21, 128, 61, 0.28)", width: 1.15 };
+  if (kind === "checkbox" || kind === "bullet" || kind === "subbullet") return { color: "#15803d", width: 1.5 };
+  if (bold) return { color: "#0b2416", width: 2.05 };
+  if (code) return { color: "#166534", width: 1.5 };
+  return { color: "#162a1e", width: 1.5 };
 }
 
 function drawStrokePts(ctx, pts, upTo, style, isCode) {
   if (!pts.length) return;
+  const dark = isDarkPaper();
   ctx.save();
   if (isCode && upTo >= pts.length - 1) {
     let minX = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -245,8 +374,8 @@ function drawStrokePts(ctx, pts, upTo, style, isCode) {
       if (p[0] > maxX) maxX = p[0];
       if (p[1] > maxY) maxY = p[1];
     }
-    ctx.fillStyle = "rgba(27, 37, 102, 0.065)";
-    ctx.fillRect(minX * SCALE - 2, (maxY - 0.19) * SCALE, (maxX - minX) * SCALE + 4, 0.23 * SCALE);
+    ctx.fillStyle = dark ? "rgba(110, 231, 183, 0.12)" : "rgba(22, 163, 74, 0.10)";
+    ctx.fillRect(minX * SCALE - 2, (maxY - 0.14) * SCALE, (maxX - minX) * SCALE + 4, 0.17 * SCALE);
   }
   ctx.strokeStyle = style.color;
   ctx.lineWidth = style.width;
@@ -281,9 +410,9 @@ function drawPage(pageIdx) {
     drawStrokePts(ctx, item.pts, state.activePtIdx, strokeStyleFor(item), item.code);
     const tip = item.pts[Math.min(state.activePtIdx, item.pts.length - 1)];
     ctx.save();
-    ctx.fillStyle = "#c43b2b";
+    ctx.fillStyle = isDarkPaper() ? "#4ade80" : "#16a34a";
     ctx.beginPath();
-    ctx.arc(tip[0] * SCALE, tip[1] * SCALE, 3.0, 0, Math.PI * 2);
+    ctx.arc(tip[0] * SCALE, tip[1] * SCALE, 2.7, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -294,6 +423,275 @@ function redrawAllPages() {
     drawPage(i);
   }
 }
+
+// ---------- Safe Live Markdown Preview Renderer ----------
+
+function appendInlineFormatted(parent, text) {
+  const tokenRe = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
+  let last = 0;
+  for (const m of text.matchAll(tokenRe)) {
+    if (m.index > last) {
+      parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+    }
+    const tok = m[0];
+    if (tok.startsWith("**") && tok.endsWith("**")) {
+      const b = document.createElement("strong");
+      b.textContent = tok.slice(2, -2);
+      parent.appendChild(b);
+    } else if (tok.startsWith("`") && tok.endsWith("`")) {
+      const c = document.createElement("code");
+      c.textContent = tok.slice(1, -1);
+      parent.appendChild(c);
+    } else if (tok.startsWith("*") && tok.endsWith("*")) {
+      const em = document.createElement("em");
+      em.textContent = tok.slice(1, -1);
+      parent.appendChild(em);
+    }
+    last = m.index + tok.length;
+  }
+  if (last < text.length) {
+    parent.appendChild(document.createTextNode(text.slice(last)));
+  }
+}
+
+function renderLiveMarkdown() {
+  els.mdRawBody.textContent = state.rawMarkdown || "Waiting for notes...";
+  const body = els.mdPreviewBody;
+  body.innerHTML = "";
+  if (!state.rawMarkdown.trim()) {
+    const empty = document.createElement("div");
+    empty.className = "md-empty";
+    empty.textContent = "Ask a question or stream Markdown to watch live formatted notes appear here.";
+    body.appendChild(empty);
+    return;
+  }
+
+  const lines = state.rawMarkdown.split(/\r?\n/);
+  let listEl = null;
+  let listTag = null;
+  const flushList = () => {
+    if (listEl) {
+      body.appendChild(listEl);
+      listEl = null;
+      listTag = null;
+    }
+  };
+
+  for (const raw of lines) {
+    const s = raw.trim();
+    if (!s) {
+      flushList();
+      continue;
+    }
+    if (s.startsWith("Q: ")) {
+      flushList();
+      const pill = document.createElement("div");
+      pill.className = "md-q-pill";
+      pill.textContent = s;
+      body.appendChild(pill);
+      continue;
+    }
+    if (/^[-*_]{3,}$/.test(s)) {
+      flushList();
+      body.appendChild(document.createElement("hr"));
+      continue;
+    }
+    if (s.startsWith("### ")) {
+      flushList();
+      const h = document.createElement("h3");
+      appendInlineFormatted(h, s.slice(4));
+      body.appendChild(h);
+      continue;
+    }
+    if (s.startsWith("## ")) {
+      flushList();
+      const h = document.createElement("h2");
+      appendInlineFormatted(h, s.slice(3));
+      body.appendChild(h);
+      continue;
+    }
+    if (s.startsWith("# ")) {
+      flushList();
+      const h = document.createElement("h1");
+      appendInlineFormatted(h, s.slice(2));
+      body.appendChild(h);
+      continue;
+    }
+    const cb = s.match(/^[-*]\s+\[([ xX])\]\s+(.*)$/);
+    if (cb) {
+      flushList();
+      const row = document.createElement("div");
+      row.className = "md-check-row";
+      const box = document.createElement("span");
+      const checked = cb[1].toLowerCase() === "x";
+      box.className = "md-check-box" + (checked ? " checked" : "");
+      box.textContent = checked ? "✓" : "";
+      const txt = document.createElement("span");
+      appendInlineFormatted(txt, cb[2]);
+      row.append(box, txt);
+      body.appendChild(row);
+      continue;
+    }
+    if (s.startsWith("- ") || s.startsWith("* ")) {
+      if (listTag !== "ul") {
+        flushList();
+        listTag = "ul";
+        listEl = document.createElement("ul");
+      }
+      const li = document.createElement("li");
+      appendInlineFormatted(li, s.slice(2));
+      listEl.appendChild(li);
+      continue;
+    }
+    const num = s.match(/^(\d+)[.)]\s+(.*)$/);
+    if (num) {
+      if (listTag !== "ol") {
+        flushList();
+        listTag = "ol";
+        listEl = document.createElement("ol");
+      }
+      const li = document.createElement("li");
+      appendInlineFormatted(li, num[2]);
+      listEl.appendChild(li);
+      continue;
+    }
+    if (s.startsWith("> ")) {
+      flushList();
+      const bq = document.createElement("blockquote");
+      appendInlineFormatted(bq, s.slice(2));
+      body.appendChild(bq);
+      continue;
+    }
+    flushList();
+    const p = document.createElement("p");
+    appendInlineFormatted(p, s);
+    body.appendChild(p);
+  }
+  flushList();
+  body.scrollTop = body.scrollHeight;
+  els.mdRawBody.scrollTop = els.mdRawBody.scrollHeight;
+}
+
+// ---------- Previously Run Notebooks History ----------
+
+function deriveNotebookTitle(md) {
+  for (const line of (md || "").split(/\r?\n/)) {
+    const s = line.trim();
+    if (!s || s === "---") continue;
+    return s.replace(/^#+\s*/, "").replace(/^Q:\s*/, "").slice(0, 46);
+  }
+  return "Untitled Notebook";
+}
+
+function saveCurrentNotebookToHistory() {
+  const totalStrokes = state.pages.reduce((acc, p) => acc + p.strokes.length, 0);
+  if (!totalStrokes && !state.rawMarkdown.trim()) return;
+
+  const entry = {
+    id: state.sessionId,
+    title: deriveNotebookTitle(state.rawMarkdown),
+    updatedAt: Date.now(),
+    wordCount: state.wordCount,
+    checkpoint: els.checkpointSelect.value,
+    writer: els.writerSelect.value,
+    rawMarkdown: state.rawMarkdown,
+    pages: state.pages.map((p) => p.strokes),
+  };
+
+  const idx = state.savedNotebooks.findIndex((x) => x.id === entry.id);
+  if (idx >= 0) state.savedNotebooks[idx] = entry;
+  else state.savedNotebooks.unshift(entry);
+  state.savedNotebooks = state.savedNotebooks.slice(0, 16);
+
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(state.savedNotebooks));
+  } catch {
+    // If localStorage quota fills up with strokes, trim older entries
+    state.savedNotebooks = state.savedNotebooks.slice(0, 5);
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(state.savedNotebooks)); } catch {}
+  }
+  renderHistoryList();
+}
+
+function loadNotebookFromHistory(id) {
+  if (state.streaming) stopWriting();
+  const entry = state.savedNotebooks.find((x) => x.id === id);
+  if (!entry) return;
+
+  state.sessionId = entry.id;
+  state.rawMarkdown = entry.rawMarkdown || "";
+  renderLiveMarkdown();
+
+  els.pagesColumn.innerHTML = "";
+  state.pages = [];
+  state.animQueue = [];
+  state.activeItem = null;
+  state.wordCount = entry.wordCount || 0;
+
+  const pagesData = entry.pages && entry.pages.length ? entry.pages : [[]];
+  pagesData.forEach((strokes, i) => {
+    const pObj = createPage(i);
+    pObj.strokes = strokes;
+    drawPage(i);
+  });
+  updateSpreadLayout();
+  renderHistoryList();
+  setStatus(`Loaded • P${state.pages.length} • ${state.wordCount}w`);
+}
+
+function deleteHistoryEntry(id, e) {
+  e.stopPropagation();
+  state.savedNotebooks = state.savedNotebooks.filter((x) => x.id !== id);
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(state.savedNotebooks)); } catch {}
+  renderHistoryList();
+}
+
+function renderHistoryList() {
+  const q = els.notebookSearchInput.value.trim().toLowerCase();
+  const filtered = q
+    ? state.savedNotebooks.filter((n) => (n.title + "\n" + (n.rawMarkdown || "")).toLowerCase().includes(q))
+    : state.savedNotebooks;
+
+  els.historyCount.textContent = String(state.savedNotebooks.length);
+  els.notebookHistoryList.innerHTML = "";
+
+  if (!filtered.length) {
+    const empty = document.createElement("div");
+    empty.className = "history-empty";
+    empty.textContent = q ? "No matching notebooks." : "Your written notebooks appear here.";
+    els.notebookHistoryList.appendChild(empty);
+    return;
+  }
+
+  for (const item of filtered) {
+    const row = document.createElement("div");
+    row.className = "history-item" + (item.id === state.sessionId ? " active" : "");
+    row.onclick = () => loadNotebookFromHistory(item.id);
+
+    const meta = document.createElement("div");
+    meta.className = "history-meta";
+    const t = document.createElement("div");
+    t.className = "history-title";
+    t.textContent = item.title || "Untitled";
+    const sub = document.createElement("div");
+    sub.className = "history-sub";
+    const pgCount = (item.pages || []).length || 1;
+    sub.textContent = `${pgCount}p • ${item.wordCount || 0}w • ${item.writer || "sam"}`;
+    meta.append(t, sub);
+
+    const del = document.createElement("button");
+    del.className = "history-del";
+    del.type = "button";
+    del.title = "Delete notebook";
+    del.textContent = "×";
+    del.onclick = (e) => deleteHistoryEntry(item.id, e);
+
+    row.append(meta, del);
+    els.notebookHistoryList.appendChild(row);
+  }
+}
+
+// ---------- Animation & Streaming ----------
 
 let animScheduled = false;
 function scheduleTick() {
@@ -306,7 +704,6 @@ function scheduleTick() {
 function tick() {
   animScheduled = false;
   const baseSpeed = Number(els.speedRange.value);
-  // Adaptive catch-up: keep pace with fast LLM + batched stroke output
   const steps = Math.max(baseSpeed, Math.min(80, Math.ceil(state.animQueue.length * 0.45)));
   const dirtyPages = new Set();
 
@@ -319,9 +716,7 @@ function tick() {
       const pageObj = ensurePage(pIdx);
       if (pIdx > state.lastScrolledPage) {
         state.lastScrolledPage = pIdx;
-        if (pIdx > 0) {
-          pageObj.sheet.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }
+        if (pIdx > 0) pageObj.sheet.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
       dirtyPages.add(pIdx);
     }
@@ -336,16 +731,15 @@ function tick() {
     }
   }
 
-  for (const p of dirtyPages) {
-    drawPage(p);
-  }
+  for (const p of dirtyPages) drawPage(p);
 
   if (state.streaming || state.animQueue.length || state.activeItem) {
     scheduleTick();
   } else {
     setWritingUI(false);
+    saveCurrentNotebookToHistory();
     if (els.statusPill.textContent.startsWith("Writing")) {
-      setStatus(`P${state.pages.length} • ${state.wordCount} words`);
+      setStatus(`P${state.pages.length} · ${state.wordCount}w`);
     }
   }
 }
@@ -354,6 +748,8 @@ function setWritingUI(active) {
   state.streaming = active;
   els.writeBtn.textContent = active ? "Stop" : "Write";
   els.writeBtn.classList.toggle("stop", active);
+  els.mdPulseDot.classList.toggle("live", active);
+  els.mdPulseDotOpen.classList.toggle("live", active);
 }
 
 async function startWriting() {
@@ -367,17 +763,12 @@ async function startWriting() {
   if (state.controller) state.controller.abort();
   state.controller = new AbortController();
 
-  // Do NOT clear existing notebook pages; append smoothly!
   if (!state.pages.length) createPage(0);
-  if (state.sourceBodyTextStarted) {
-    els.sourceBody.textContent += "\n\n---\n\n";
-  } else {
-    els.sourceBody.textContent = "";
-    state.sourceBodyTextStarted = true;
-  }
+  if (state.rawMarkdown.trim()) state.rawMarkdown += "\n\n---\n\n";
   if (state.mode === "ai" && promptText.trim()) {
-    els.sourceBody.textContent += `Q: ${promptText.trim()}\n\n`;
+    state.rawMarkdown += `Q: ${promptText.trim()}\n\n`;
   }
+  renderLiveMarkdown();
 
   setWritingUI(true);
   setStatus(`Writing (P${state.pages.length})...`, "writing");
@@ -417,9 +808,7 @@ async function startWriting() {
       }),
     });
 
-    if (!res.ok) {
-      throw new Error(`Server returned HTTP ${res.status}`);
-    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -443,12 +832,12 @@ async function startWriting() {
         const obj = JSON.parse(data);
 
         if (ev === "llm_token") {
-          els.sourceBody.textContent += obj.token;
-          els.sourceBody.scrollTop = els.sourceBody.scrollHeight;
+          state.rawMarkdown += obj.token;
+          renderLiveMarkdown();
         } else if (ev === "stroke") {
           if (obj.text && obj.kind !== "bullet" && obj.kind !== "subbullet" && obj.kind !== "checkbox" && obj.kind !== "question_badge") {
             state.wordCount++;
-            setStatus(`Writing (P${(obj.page || 0) + 1} • ${state.wordCount}w)...`, "writing");
+            setStatus(`Writing (P${(obj.page || 0) + 1} · ${state.wordCount}w)...`, "writing");
           }
           for (const pts of obj.strokes) {
             state.animQueue.push({
@@ -462,17 +851,15 @@ async function startWriting() {
           }
           scheduleTick();
         } else if (ev === "done") {
-          const avg = obj.avg_ms ? ` • ${obj.avg_ms}ms/w` : "";
-          setStatus(`P${obj.pages || state.pages.length} • ${state.wordCount}w${avg}`);
+          const avg = obj.avg_ms ? ` · ${obj.avg_ms}ms/w` : "";
+          setStatus(`P${obj.pages || state.pages.length} · ${state.wordCount}w${avg}`);
         } else if (ev === "error") {
           setStatus(`Error: ${obj.message}`, "error");
         }
       }
     }
   } catch (err) {
-    if (err.name !== "AbortError") {
-      setStatus(`Error: ${err.message}`, "error");
-    }
+    if (err.name !== "AbortError") setStatus(`Error: ${err.message}`, "error");
   } finally {
     state.streaming = false;
     scheduleTick();
@@ -486,36 +873,54 @@ function stopWriting() {
   state.activeItem = null;
   redrawAllPages();
   setWritingUI(false);
-  setStatus(`Stopped • P${state.pages.length}`);
+  saveCurrentNotebookToHistory();
+  setStatus(`Stopped · P${state.pages.length}`);
+}
+
+async function createNewNotebook() {
+  if (state.streaming) stopWriting();
+  saveCurrentNotebookToHistory();
+  const oldSession = state.sessionId;
+  state.sessionId = newSessionId();
+  state.rawMarkdown = "";
+  renderLiveMarkdown();
+  resetPages();
+  renderHistoryList();
+  setStatus("Ready");
+  try {
+    await fetch("/api/clear", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: oldSession }),
+    });
+  } catch {}
 }
 
 function exportSvg() {
   const hasStrokes = state.pages.some((p) => p.strokes.length > 0);
   if (!hasStrokes) return;
-
-  const S = 110;
+  const dark = isDarkPaper();
+  const S = 100;
   const pageGap = 0.4;
   const w = Math.round(PAGE_W * S);
   const totalH = Math.round((state.pages.length * PAGE_H + (state.pages.length - 1) * pageGap) * S);
 
-  let body = `<rect width="100%" height="100%" fill="#efece6"/>`;
+  let body = `<rect width="100%" height="100%" fill="${dark ? "#080b09" : "#edf4ef"}"/>`;
   state.pages.forEach((p, idx) => {
     const oy = idx * (PAGE_H + pageGap) * S;
-    body += `<rect x="0" y="${oy.toFixed(1)}" width="${w}" height="${(PAGE_H * S).toFixed(1)}" fill="#fffdf8" stroke="#dfd9ce"/>`;
+    body += `<rect x="0" y="${oy.toFixed(1)}" width="${w}" height="${(PAGE_H * S).toFixed(1)}" fill="${dark ? "#111714" : "#fffdf8"}" stroke="${dark ? "#22332a" : "#d4e2d8"}"/>`;
     if (els.paperSelect.value === "ruled") {
       const mx = ((MARGIN_LEFT - 0.12) * S).toFixed(1);
       body += `<line x1="${mx}" y1="${oy.toFixed(1)}" x2="${mx}" y2="${(oy + PAGE_H * S).toFixed(1)}" stroke="rgba(214,69,69,0.22)" stroke-width="1"/>`;
-      for (let y = MARGIN_TOP; y < PAGE_H - 0.32; y += LINE_HEIGHT) {
+      for (let y = MARGIN_TOP; y < PAGE_H - 0.30; y += LINE_HEIGHT) {
         const ly = (oy + y * S).toFixed(1);
-        body += `<line x1="0" y1="${ly}" x2="${w}" y2="${ly}" stroke="rgba(67,114,196,0.17)" stroke-width="1"/>`;
+        body += `<line x1="0" y1="${ly}" x2="${w}" y2="${ly}" stroke="${dark ? "rgba(110,231,183,0.12)" : "rgba(22,163,74,0.16)"}" stroke-width="1"/>`;
       }
     }
     for (const item of p.strokes) {
       const st = strokeStyleFor(item);
-      const d = item.pts
-        .map((pt, i) => `${i ? "L" : "M"}${(pt[0] * S).toFixed(1)} ${(oy + pt[1] * S).toFixed(1)}`)
-        .join(" ");
-      body += `<path d="${d}" fill="none" stroke="${st.color}" stroke-width="${(st.width * 0.85).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      const d = item.pts.map((pt, i) => `${i ? "L" : "M"}${(pt[0] * S).toFixed(1)} ${(oy + pt[1] * S).toFixed(1)}`).join(" ");
+      body += `<path d="${d}" fill="none" stroke="${st.color}" stroke-width="${(st.width * 0.9).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
   });
 
@@ -526,6 +931,117 @@ function exportSvg() {
   a.click();
 }
 
+// ---------- Author Finder ("Find Your Fit") ----------
+
+function renderWriterOptions(preferred) {
+  const query = els.writerFilter.value.trim().toLowerCase();
+  const stars = new Set(state.starredWriters);
+  const ordered = [
+    ...state.allWriters.filter((w) => stars.has(w)),
+    ...state.allWriters.filter((w) => !stars.has(w)),
+  ];
+  const filtered = query ? ordered.filter((w) => w.toLowerCase().includes(query)) : ordered;
+
+  els.writerSelect.innerHTML = "";
+  for (const w of filtered) {
+    const opt = document.createElement("option");
+    opt.value = w;
+    opt.textContent = stars.has(w) ? `★ ${w}` : w;
+    els.writerSelect.appendChild(opt);
+  }
+  els.writerCountLabel.textContent = `${filtered.length} / ${state.allWriters.length}`;
+
+  if (preferred && filtered.includes(preferred)) {
+    els.writerSelect.value = preferred;
+  } else if (filtered.length && !filtered.includes(els.writerSelect.value)) {
+    els.writerSelect.value = filtered[0];
+  }
+  updateStarBtn();
+}
+
+function updateStarBtn() {
+  const cur = els.writerSelect.value;
+  const starred = state.starredWriters.includes(cur);
+  els.starWriterBtn.classList.toggle("starred", starred);
+  els.starWriterBtn.innerHTML = starred ? "&#9733;" : "&#9734;";
+}
+
+function drawPreviewBackground(ctx, w, h) {
+  const dark = isDarkActive();
+  ctx.fillStyle = dark ? "#111714" : "#fffdf8";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = dark ? "rgba(110, 231, 183, 0.18)" : "rgba(21, 128, 61, 0.22)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, 42);
+  ctx.lineTo(w, 42);
+  ctx.stroke();
+}
+
+async function previewCurrentWriter() {
+  const writer = els.writerSelect.value;
+  if (!writer) return;
+  const canvas = els.writerPreviewCanvas;
+  const ctx = canvas.getContext("2d");
+  drawPreviewBackground(ctx, canvas.width, canvas.height);
+
+  if (state.previewAbort) state.previewAbort.abort();
+  state.previewAbort = new AbortController();
+
+  try {
+    const res = await fetch("/api/preview_writer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: state.previewAbort.signal,
+      body: JSON.stringify({
+        checkpoint: els.checkpointSelect.value,
+        writer,
+        text: "The quick brown fox",
+        temperature: Number(els.tempRange.value),
+        seed: 42,
+      }),
+    });
+    const data = await res.json();
+    drawPreviewBackground(ctx, canvas.width, canvas.height);
+    const P_SCALE = 74;
+    ctx.save();
+    ctx.strokeStyle = isDarkActive() ? "#86efac" : "#15803d";
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const st of data.strokes || []) {
+      if (!st.length) continue;
+      ctx.beginPath();
+      ctx.moveTo(st[0][0] * P_SCALE, st[0][1] * P_SCALE);
+      for (let i = 1; i < st.length; i++) ctx.lineTo(st[i][0] * P_SCALE, st[i][1] * P_SCALE);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } catch {}
+}
+
+function stepWriter(delta) {
+  const opts = Array.from(els.writerSelect.options);
+  if (!opts.length) return;
+  const idx = Math.max(0, els.writerSelect.selectedIndex);
+  const nxt = (idx + delta + opts.length) % opts.length;
+  els.writerSelect.value = opts[nxt].value;
+  updateStarBtn();
+  saveSettings();
+  previewCurrentWriter();
+}
+
+function shuffleWriter() {
+  const opts = Array.from(els.writerSelect.options);
+  if (!opts.length) return;
+  els.writerSelect.value = opts[Math.floor(Math.random() * opts.length)].value;
+  updateStarBtn();
+  saveSettings();
+  previewCurrentWriter();
+}
+
+// ---------- Models & Providers ----------
+
 function populateModelsDropdown(models, preferred) {
   els.modelSelect.innerHTML = "";
   if (models && models.length) {
@@ -535,9 +1051,7 @@ function populateModelsDropdown(models, preferred) {
       opt.textContent = m;
       els.modelSelect.appendChild(opt);
     }
-    if (preferred && models.includes(preferred)) {
-      els.modelSelect.value = preferred;
-    }
+    if (preferred && models.includes(preferred)) els.modelSelect.value = preferred;
     els.modelSelect.classList.remove("hidden");
     els.modelInput.classList.add("hidden");
   } else {
@@ -563,9 +1077,7 @@ async function refreshModels() {
     const data = await res.json();
     const savedModel = (state.saved.models || {})[provider] || PROVIDER_DEFAULTS[provider]?.model || "";
     populateModelsDropdown(data.models || [], savedModel);
-    if (!(data.models || []).length && savedModel) {
-      els.modelInput.value = savedModel;
-    }
+    if (!(data.models || []).length && savedModel) els.modelInput.value = savedModel;
   } catch {
     populateModelsDropdown([], "");
   } finally {
@@ -593,22 +1105,15 @@ function applyProviderFields() {
 }
 
 function setWriters(writers, preferred) {
-  els.writerSelect.innerHTML = "";
-  for (const w of writers) {
-    const opt = document.createElement("option");
-    opt.value = w;
-    opt.textContent = w;
-    els.writerSelect.appendChild(opt);
-  }
-  if (preferred && writers.includes(preferred)) {
-    els.writerSelect.value = preferred;
-  }
+  state.allWriters = writers || [];
+  renderWriterOptions(preferred);
+  updateContextLabel();
 }
 
 function autoResizeTextarea() {
   const ta = els.promptInput;
   ta.style.height = "auto";
-  ta.style.height = Math.min(ta.scrollHeight, 160) + "px";
+  ta.style.height = Math.min(ta.scrollHeight, 140) + "px";
 }
 
 function setMode(newMode) {
@@ -619,68 +1124,83 @@ function setMode(newMode) {
   const isMd = newMode === "markdown";
   els.promptInput.classList.toggle("mono", isMd);
   if (newMode === "ai") {
-    els.promptInput.placeholder = "Ask AI a question (writes Q & A onto your notebook)...";
+    els.promptInput.placeholder = "Write your question here...";
     if (!els.promptInput.value.trim() || els.promptInput.value === state.defaults.md) {
       els.promptInput.value = state.defaults.prompt;
     }
   } else if (newMode === "markdown") {
-    els.promptInput.placeholder = "Write or paste structured Markdown (# Heading, - bullets, 1. steps, > quote)...";
+    els.promptInput.placeholder = "Paste or write structured Markdown (# Heading, - bullets, 1. steps, > quote)...";
     if (!els.promptInput.value.trim() || els.promptInput.value === state.defaults.prompt) {
       els.promptInput.value = state.defaults.md;
     }
   } else {
-    els.promptInput.placeholder = "Click Write to append the built-in structured Markdown demo...";
+    els.promptInput.placeholder = "Click Write to stream the structured Markdown demo...";
     els.promptInput.value = state.defaults.md;
   }
   autoResizeTextarea();
   updateContextLabel();
 }
 
-function toggleSettings(open) {
-  els.settingsDrawer.classList.toggle("hidden", !open);
-  els.settingsBackdrop.classList.toggle("hidden", !open);
-  els.settingsBtn.classList.toggle("active", open);
+// ---------- Morphing Panels & Events ----------
+
+function setSidebarOpen(open) {
+  els.leftSidebar.classList.toggle("is-open", open);
+  saveSettings();
 }
 
-// Event bindings
-els.paperSelect.onchange = () => {
-  redrawAllPages();
+function setMdPanelOpen(open) {
+  els.liveMdPanel.classList.toggle("is-open", open);
+  saveSettings();
+}
+
+function setTuneOpen(open) {
+  els.tuneDock.classList.toggle("is-open", open);
+}
+
+els.openSidebarBtn.onclick = () => setSidebarOpen(true);
+els.closeSidebarBtn.onclick = () => setSidebarOpen(false);
+els.activeContext.onclick = () => setSidebarOpen(true);
+els.railNewBtn.onclick = createNewNotebook;
+els.newNotebookBtn.onclick = createNewNotebook;
+els.railThemeBtn.onclick = cycleTheme;
+els.themeBtn.onclick = cycleTheme;
+
+els.toggleSearchBtn.onclick = () => {
+  const hidden = els.notebookSearchWrap.classList.toggle("hidden");
+  if (!hidden) els.notebookSearchInput.focus();
+};
+els.notebookSearchInput.oninput = renderHistoryList;
+
+els.mdPanelToggle.onclick = () => setMdPanelOpen(true);
+els.mdCloseBtn.onclick = () => setMdPanelOpen(false);
+els.mdRawToggleBtn.onclick = () => {
+  state.mdShowRaw = !state.mdShowRaw;
+  els.mdRawToggleBtn.classList.toggle("active", state.mdShowRaw);
+  els.mdPreviewBody.classList.toggle("hidden", state.mdShowRaw);
+  els.mdRawBody.classList.toggle("hidden", !state.mdShowRaw);
+};
+els.mdCopyBtn.onclick = async () => {
+  if (!state.rawMarkdown) return;
+  try {
+    await navigator.clipboard.writeText(state.rawMarkdown);
+    els.mdCopyBtn.textContent = "Copied";
+    setTimeout(() => (els.mdCopyBtn.textContent = "Copy"), 1200);
+  } catch {}
+};
+
+els.tuneTriggerBtn.onclick = () => setTuneOpen(true);
+els.tuneCloseBtn.onclick = () => setTuneOpen(false);
+
+els.paperSelect.onchange = () => { redrawAllPages(); saveSettings(); };
+els.paperToneSelect.onchange = () => { redrawAllPages(); saveSettings(); };
+els.spreadBtn.onclick = () => {
+  state.spread2 = !state.spread2;
+  updateSpreadLayout();
   saveSettings();
 };
-els.sourceBtn.onclick = () => {
-  const hidden = els.sourceDrawer.classList.toggle("hidden");
-  els.sourceBtn.classList.toggle("active", !hidden);
-};
-els.closeSourceBtn.onclick = () => {
-  els.sourceDrawer.classList.add("hidden");
-  els.sourceBtn.classList.remove("active");
-};
-els.settingsBtn.onclick = () => toggleSettings(true);
-els.closeSettingsBtn.onclick = () => toggleSettings(false);
-els.settingsBackdrop.onclick = () => toggleSettings(false);
 els.exportSvgBtn.onclick = exportSvg;
 
-els.clearBtn.onclick = async () => {
-  if (state.streaming) stopWriting();
-  const oldSession = state.sessionId;
-  state.sessionId = newSessionId();
-  state.sourceBodyTextStarted = false;
-  resetPages();
-  els.sourceBody.textContent = "Waiting for notes...";
-  setStatus("Ready");
-  try {
-    await fetch("/api/clear", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: oldSession }),
-    });
-  } catch {
-    // ignore network errors on clear
-  }
-};
-
 els.writeBtn.onclick = startWriting;
-
 els.promptInput.addEventListener("input", autoResizeTextarea);
 els.promptInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && state.mode !== "markdown") {
@@ -696,29 +1216,34 @@ document.querySelectorAll(".mode-tab").forEach((btn) => {
   btn.onclick = () => setMode(btn.dataset.mode);
 });
 
-els.providerSelect.onchange = () => {
-  applyProviderFields();
-  saveSettings();
-};
+els.providerSelect.onchange = () => { applyProviderFields(); saveSettings(); };
 els.baseUrlInput.onchange = saveSettings;
 els.apiKeyInput.onchange = saveSettings;
-els.modelInput.onchange = saveSettings;
-els.modelSelect.onchange = saveSettings;
+els.modelInput.onchange = () => { saveSettings(); updateContextLabel(); };
+els.modelSelect.onchange = () => { saveSettings(); updateContextLabel(); };
 els.refreshModelsBtn.onclick = refreshModels;
-els.writerSelect.onchange = saveSettings;
+
+els.writerFilter.oninput = () => renderWriterOptions(els.writerSelect.value);
+els.writerSelect.onchange = () => { updateStarBtn(); saveSettings(); previewCurrentWriter(); };
+els.prevWriterBtn.onclick = () => stepWriter(-1);
+els.nextWriterBtn.onclick = () => stepWriter(1);
+els.randWriterBtn.onclick = shuffleWriter;
+els.starWriterBtn.onclick = () => {
+  const cur = els.writerSelect.value;
+  if (!cur) return;
+  if (state.starredWriters.includes(cur)) {
+    state.starredWriters = state.starredWriters.filter((w) => w !== cur);
+  } else {
+    state.starredWriters = [cur, ...state.starredWriters];
+  }
+  renderWriterOptions(cur);
+  saveSettings();
+};
+
 els.engineSelect.onchange = saveSettings;
-els.speedRange.oninput = () => {
-  els.speedVal.textContent = `${els.speedRange.value}x`;
-  saveSettings();
-};
-els.tempRange.oninput = () => {
-  els.tempVal.textContent = Number(els.tempRange.value).toFixed(2);
-  saveSettings();
-};
-els.jitterRange.oninput = () => {
-  els.jitterVal.textContent = Number(els.jitterRange.value).toFixed(1);
-  saveSettings();
-};
+els.speedRange.oninput = () => { els.speedVal.textContent = `${els.speedRange.value}x`; saveSettings(); };
+els.tempRange.oninput = () => { els.tempVal.textContent = Number(els.tempRange.value).toFixed(2); saveSettings(); };
+els.jitterRange.oninput = () => { els.jitterVal.textContent = Number(els.jitterRange.value).toFixed(1); saveSettings(); };
 
 els.checkpointSelect.onchange = async () => {
   setStatus("Switching checkpoint...");
@@ -728,15 +1253,43 @@ els.checkpointSelect.onchange = async () => {
     body: JSON.stringify({ checkpoint: els.checkpointSelect.value }),
   });
   const data = await res.json();
+  els.writerFilter.value = "";
   setWriters(data.writers || [], data.default_writer);
   saveSettings();
+  previewCurrentWriter();
   setStatus("Ready");
 };
 
+window.addEventListener("storage", (e) => {
+  if (e.key === "color-scheme") {
+    document.querySelector('meta[name="color-scheme"]').content = getStoredScheme() || "light dark";
+    updateThemeButton();
+    redrawAllPages();
+    previewCurrentWriter();
+  }
+});
+
+darkMedia.addEventListener("change", () => {
+  if (getStoredScheme() === null) {
+    redrawAllPages();
+    previewCurrentWriter();
+  }
+});
+
 async function init() {
-  resetPages();
   const s = state.saved;
+  if (typeof s.spread2 === "boolean") state.spread2 = s.spread2;
+  if (Array.isArray(s.starredWriters)) state.starredWriters = s.starredWriters;
+  if (typeof s.sidebarOpen === "boolean") els.leftSidebar.classList.toggle("is-open", s.sidebarOpen);
+  if (typeof s.mdOpen === "boolean") els.liveMdPanel.classList.toggle("is-open", s.mdOpen);
+
+  resetPages();
+  renderHistoryList();
+  renderLiveMarkdown();
+  updateThemeButton();
+
   if (s.paper) els.paperSelect.value = s.paper;
+  if (s.paperTone) els.paperToneSelect.value = s.paperTone;
   if (s.provider) els.providerSelect.value = s.provider;
   if (s.engine) els.engineSelect.value = s.engine;
   if (s.speed) { els.speedRange.value = s.speed; els.speedVal.textContent = `${s.speed}x`; }
@@ -776,6 +1329,8 @@ async function init() {
 
   setMode("ai");
   redrawAllPages();
+  updateSpreadLayout();
+  previewCurrentWriter();
   setStatus("Ready");
 }
 

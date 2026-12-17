@@ -59,7 +59,7 @@ def test_parse_inline_word_styles_and_sanitization():
 def test_notebook_layout_pagination_and_markers():
     layout = NotebookLayout(jitter=0.0, seed=1)
     assert layout.page == 0
-    for _ in range(30):
+    for _ in range(36):
         layout.newline()
     assert layout.page >= 1
 

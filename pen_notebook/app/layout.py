@@ -30,15 +30,15 @@ class NotebookLayout:
     organic per-line and per-word randomness.
     """
 
-    PAGE_WIDTH = 7.4
-    PAGE_HEIGHT = 10.6
-    MARGIN_LEFT = 0.68
-    MARGIN_RIGHT = 0.36
-    MARGIN_TOP = 0.72
-    MARGIN_BOTTOM = 0.56
-    LINE_HEIGHT = 0.365
-    WORD_SCALE = 1.16
-    BASE_SPACE = 0.125
+    PAGE_WIDTH = 8.4
+    PAGE_HEIGHT = 11.8
+    MARGIN_LEFT = 0.66
+    MARGIN_RIGHT = 0.34
+    MARGIN_TOP = 0.64
+    MARGIN_BOTTOM = 0.50
+    LINE_HEIGHT = 0.32
+    WORD_SCALE = 0.80
+    BASE_SPACE = 0.11
 
     def __init__(self, jitter: float = 1.0, seed: int = 42):
         self.j = max(0.0, min(2.0, float(jitter)))

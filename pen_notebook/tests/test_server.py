@@ -3,14 +3,32 @@
 import re
 
 from app.pipeline import NotebookStreamProcessor
-from app.server import CheckpointSwitchRequest, ENGINES, SESSIONS, index, switch_checkpoint
+from app.server import (
+    CheckpointSwitchRequest,
+    ENGINES,
+    PreviewWriterRequest,
+    SESSIONS,
+    index,
+    preview_writer,
+    switch_checkpoint,
+)
 
 
 def test_engine_manager_and_checkpoint_switch():
     checkpoints = ENGINES.list_checkpoints()
+    assert "hand.pt" in checkpoints
     assert "cursive.pt" in checkpoints
     assert "harsh.pt" in checkpoints
     assert "hindi.pt" in checkpoints
+
+    res_hand = switch_checkpoint(CheckpointSwitchRequest(checkpoint="hand.pt"))
+    assert res_hand["checkpoint"] == "hand.pt"
+    assert len(res_hand["writers"]) > 1000
+    assert res_hand["writers"][0] == "sam"
+
+    prev = preview_writer(PreviewWriterRequest(checkpoint="hand.pt", writer="sam", text="Quick fox"))
+    assert prev["writer"] == "sam"
+    assert len(prev["strokes"]) > 0
 
     res = switch_checkpoint(CheckpointSwitchRequest(checkpoint="cursive.pt"))
     assert res["checkpoint"] == "cursive.pt"
@@ -69,7 +87,7 @@ def test_markdown_stream_pipeline_and_qa_append_multipage():
     )
     proc2.begin_turn_gap()
     assert layout.y > y_after_turn1 or layout.page > 0
-    long_md = "\n".join(f"- Line {i} with several words on this notebook sheet." for i in range(1, 28))
+    long_md = "\n".join(f"- Line {i} with several words on this notebook sheet." for i in range(1, 38))
     ev2 = proc2.feed_many([long_md])
     ev2.extend(proc2.finalize())
     done2 = [p for ev, p in ev2 if ev == "done"][0]

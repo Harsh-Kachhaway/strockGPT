@@ -6,6 +6,11 @@ import argparse
 import os
 import sys
 
+# Single-threaded BLAS eliminates multi-thread barrier overhead on small transformer matrices
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+
 # Ensure pen_notebook root is on sys.path regardless of where run.py is invoked
 ROOT = os.path.dirname(os.path.abspath(__file__))
 if ROOT not in sys.path:
@@ -26,7 +31,7 @@ def main():
         ENGINES.set_active(args.checkpoint)
     ckpt_name, eng = ENGINES.get()
     print(f"PenGPT Notebook ready: http://{args.host}:{args.port}")
-    print(f"Checkpoint: {ckpt_name} | Writers: {eng.available_writers()}")
+    print(f"Checkpoint: {ckpt_name} | Writers: {len(eng.available_writers())}")
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
 
 

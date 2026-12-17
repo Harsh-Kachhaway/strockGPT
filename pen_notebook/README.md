@@ -10,7 +10,7 @@ pen_notebook/
 ├── pengpt.py               # Original PenGPT model, tokenizers & checkpoint utilities
 ├── strokes.py              # Original stroke normalization & plotting utilities
 ├── utils.py                # Hardware profiles & presets
-├── checkpoints/            # Original PenGPT .pt checkpoints (cursive, harsh, hindi)
+├── checkpoints/            # Original PenGPT .pt checkpoints (hand.pt with 1,192 authors, cursive, harsh, hindi)
 ├── app/
 │   ├── fast_pen.py         # Fast float32 original-weight single & batched word inference engine
 │   ├── markdown_schema.py  # Structured Markdown schema & LLM system prompt
