@@ -136,11 +136,29 @@ class PreviewWriterRequest(BaseModel):
     seed: int = 42
 
 
-def _ordered_writers(eng: FastPenEngine) -> list[str]:
+CURATED_WRITER_LABELS = {
+    "rs8ap": "Neat Lecture",
+    "sam": "Sam (Signature)",
+    "1sq5x": "Clean Notebook",
+    "ggk4s": "Architect Hand",
+    "5ssox": "Study Notes",
+    "klpj2": "Minimalist Print",
+    "ws5ss": "Flowing Cursive",
+    "zonnm": "Editorial Script",
+    "1bdma": "Fast Lecture",
+    "atpf1": "Pocket Journal",
+    "6vmbj": "Fountain Pen",
+    "cmig9": "Sharp Pen",
+}
+
+
+def _ordered_writers(eng: FastPenEngine) -> tuple[list[str], dict[str, str]]:
     writers = eng.available_writers()
-    if "sam" in writers:
-        return ["sam"] + [w for w in writers if w != "sam"]
-    return writers
+    wset = set(writers)
+    labels = {k: v for k, v in CURATED_WRITER_LABELS.items() if k in wset}
+    curated = [k for k in CURATED_WRITER_LABELS if k in wset]
+    rest = [w for w in writers if w not in labels]
+    return curated + rest, labels
 
 
 def _sse(event: str, payload: dict) -> str:
@@ -156,10 +174,12 @@ def index():
 async def get_info():
     ckpt_name, eng = ENGINES.get()
     ollama_models = await list_ollama_models()
+    writers, labels = _ordered_writers(eng)
     return {
         "checkpoint": ckpt_name,
         "checkpoints": ENGINES.list_checkpoints(),
-        "writers": _ordered_writers(eng),
+        "writers": writers,
+        "writer_labels": labels,
         "default_writer": eng.resolve_writer(""),
         "max_text_length": eng.max_text_length,
         "ollama_models": ollama_models,
@@ -180,9 +200,11 @@ def switch_checkpoint(req: CheckpointSwitchRequest):
         ckpt_name, eng = ENGINES.set_active(req.checkpoint)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    writers, labels = _ordered_writers(eng)
     return {
         "checkpoint": ckpt_name,
-        "writers": _ordered_writers(eng),
+        "writers": writers,
+        "writer_labels": labels,
         "default_writer": eng.resolve_writer(""),
         "max_text_length": eng.max_text_length,
     }

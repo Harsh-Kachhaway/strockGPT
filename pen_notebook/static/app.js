@@ -39,6 +39,7 @@ const state = {
   rawMarkdown: "",
   mdShowRaw: false,
   allWriters: [],
+  writerLabels: {},
   starredWriters: [],
   savedNotebooks: loadHistory(),
   previewAbort: null,
@@ -63,6 +64,7 @@ const els = {
   paperToneSelect: document.getElementById("paperToneSelect"),
   spreadBtn: document.getElementById("spreadBtn"),
   exportSvgBtn: document.getElementById("exportSvgBtn"),
+  exportTimelapseBtn: document.getElementById("exportTimelapseBtn"),
   themeBtn: document.getElementById("themeBtn"),
   pagesColumn: document.getElementById("pagesColumn"),
   liveMdPanel: document.getElementById("liveMdPanel"),
@@ -222,11 +224,17 @@ function setStatus(text, kind = "") {
   els.statusPill.className = "sb-sub" + (kind ? ` ${kind}` : "");
 }
 
+function writerDisplayName(w, short = false) {
+  const lbl = state.writerLabels[w];
+  if (!lbl) return w || "default";
+  return short ? lbl : `${lbl} (${w})`;
+}
+
 function updateContextLabel() {
   const writer = els.writerSelect.value || "default";
   const pName = els.providerSelect.options[els.providerSelect.selectedIndex]?.textContent?.split(" ")[0] || els.providerSelect.value;
   const mName = getSelectedModel();
-  els.activeContext.textContent = `${pName}${mName ? ` · ${mName}` : ""} · ${writer}`;
+  els.activeContext.textContent = `${pName}${mName ? ` · ${mName}` : ""} · ${writerDisplayName(writer, true)}`;
 }
 
 function updateSpreadLayout() {
@@ -878,7 +886,15 @@ async function createNewNotebook() {
   } catch {}
 }
 
-function exportSvg() {
+function strokeLengthPx(pts, S) {
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) {
+    len += Math.hypot((pts[i][0] - pts[i - 1][0]) * S, (pts[i][1] - pts[i - 1][1]) * S);
+  }
+  return Math.max(1.5, len);
+}
+
+function exportSvg(animated = false) {
   const hasStrokes = state.pages.some((p) => p.strokes.length > 0);
   if (!hasStrokes) return;
   const dark = isDarkPaper();
@@ -887,7 +903,20 @@ function exportSvg() {
   const w = Math.round(PAGE_W * S);
   const totalH = Math.round((state.pages.length * PAGE_H + (state.pages.length - 1) * pageGap) * S);
 
-  let body = `<rect width="100%" height="100%" fill="${dark ? "#080b09" : "#edf4ef"}"/>`;
+  // Precompute total path length for smooth timelapse pacing
+  let totalLen = 0;
+  if (animated) {
+    for (const p of state.pages) {
+      for (const item of p.strokes) totalLen += strokeLengthPx(item.pts, S);
+    }
+  }
+  const totalDur = Math.min(18, Math.max(5.5, state.wordCount * 0.11));
+  let cumLen = 0;
+
+  let body = animated
+    ? `<style>@keyframes penDraw{to{stroke-dashoffset:0;}}path.tl{animation-name:penDraw;animation-timing-function:linear;animation-fill-mode:forwards;}</style>`
+    : "";
+  body += `<rect width="100%" height="100%" fill="${dark ? "#080b09" : "#edf4ef"}"/>`;
   state.pages.forEach((p, idx) => {
     const oy = idx * (PAGE_H + pageGap) * S;
     body += `<rect x="0" y="${oy.toFixed(1)}" width="${w}" height="${(PAGE_H * S).toFixed(1)}" fill="${dark ? "#111714" : "#fffdf8"}" stroke="${dark ? "#22332a" : "#d4e2d8"}"/>`;
@@ -902,14 +931,22 @@ function exportSvg() {
     for (const item of p.strokes) {
       const st = strokeStyleFor(item);
       const d = item.pts.map((pt, i) => `${i ? "L" : "M"}${(pt[0] * S).toFixed(1)} ${(oy + pt[1] * S).toFixed(1)}`).join(" ");
-      body += `<path d="${d}" fill="none" stroke="${st.color}" stroke-width="${(st.width * 0.9).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if (animated) {
+        const segLen = strokeLengthPx(item.pts, S);
+        const delay = (cumLen / Math.max(1, totalLen)) * totalDur;
+        const dur = Math.max(0.03, (segLen / Math.max(1, totalLen)) * totalDur);
+        cumLen += segLen;
+        body += `<path class="tl" d="${d}" fill="none" stroke="${st.color}" stroke-width="${(st.width * 0.9).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${segLen.toFixed(1)}" stroke-dashoffset="${segLen.toFixed(1)}" style="animation-duration:${dur.toFixed(3)}s;animation-delay:${delay.toFixed(3)}s"/>`;
+      } else {
+        body += `<path d="${d}" fill="none" stroke="${st.color}" stroke-width="${(st.width * 0.9).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
     }
   });
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${totalH}" width="${w}" height="${totalH}">${body}</svg>`;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-  a.download = "pengpt_notebook.svg";
+  a.download = animated ? "pengpt_timelapse.svg" : "pengpt_notebook.svg";
   a.click();
 }
 
@@ -922,13 +959,16 @@ function renderWriterOptions(preferred) {
     ...state.allWriters.filter((w) => stars.has(w)),
     ...state.allWriters.filter((w) => !stars.has(w)),
   ];
-  const filtered = query ? ordered.filter((w) => w.toLowerCase().includes(query)) : ordered;
+  const filtered = query
+    ? ordered.filter((w) => w.toLowerCase().includes(query) || (state.writerLabels[w] || "").toLowerCase().includes(query))
+    : ordered;
 
   els.writerSelect.innerHTML = "";
   for (const w of filtered) {
     const opt = document.createElement("option");
     opt.value = w;
-    opt.textContent = stars.has(w) ? `★ ${w}` : w;
+    const base = writerDisplayName(w, false);
+    opt.textContent = stars.has(w) ? `★ ${base}` : base;
     els.writerSelect.appendChild(opt);
   }
   els.writerCountLabel.textContent = `${filtered.length} / ${state.allWriters.length}`;
@@ -1086,8 +1126,9 @@ function applyProviderFields() {
   refreshModels();
 }
 
-function setWriters(writers, preferred) {
+function setWriters(writers, preferred, labels = {}) {
   state.allWriters = writers || [];
+  state.writerLabels = labels || {};
   renderWriterOptions(preferred);
   updateContextLabel();
 }
@@ -1155,7 +1196,8 @@ els.spreadBtn.onclick = () => {
   updateSpreadLayout();
   saveSettings();
 };
-els.exportSvgBtn.onclick = exportSvg;
+els.exportSvgBtn.onclick = () => exportSvg(false);
+els.exportTimelapseBtn.onclick = () => exportSvg(true);
 
 els.writeBtn.onclick = startWriting;
 els.promptInput.addEventListener("input", autoResizeTextarea);
@@ -1204,7 +1246,7 @@ els.checkpointSelect.onchange = async () => {
   });
   const data = await res.json();
   els.writerFilter.value = "";
-  setWriters(data.writers || [], data.default_writer);
+  setWriters(data.writers || [], data.default_writer, data.writer_labels || {});
   saveSettings();
   previewCurrentWriter();
   setStatus("Ready");
@@ -1268,9 +1310,9 @@ async function init() {
       body: JSON.stringify({ checkpoint: wantedCkpt }),
     });
     const swData = await sw.json();
-    setWriters(swData.writers || [], s.writer || swData.default_writer);
+    setWriters(swData.writers || [], s.writer || swData.default_writer, swData.writer_labels || {});
   } else {
-    setWriters(info.writers || [], s.writer || info.default_writer);
+    setWriters(info.writers || [], s.writer || info.default_writer, info.writer_labels || {});
   }
 
   applyProviderFields();

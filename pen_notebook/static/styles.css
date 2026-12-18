@@ -504,6 +504,44 @@ body.preload *::after {
 }
 .writer-preview-box canvas { display: block; width: 100%; height: auto; }
 
+.sb-credits {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.credits-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+.credits-line {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.credits-line a {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 2px;
+}
+
+.credits-line a:hover {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+
 /* ==================== CENTER NOTEBOOK STAGE ==================== */
 .center-stage {
   position: relative;

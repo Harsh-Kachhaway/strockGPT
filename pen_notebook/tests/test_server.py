@@ -24,7 +24,9 @@ def test_engine_manager_and_checkpoint_switch():
     res_hand = switch_checkpoint(CheckpointSwitchRequest(checkpoint="hand.pt"))
     assert res_hand["checkpoint"] == "hand.pt"
     assert len(res_hand["writers"]) > 1000
-    assert res_hand["writers"][0] == "sam"
+    assert res_hand["writers"][0] == "rs8ap"
+    assert res_hand["writer_labels"]["rs8ap"] == "Neat Lecture"
+    assert res_hand["writer_labels"]["sam"] == "Sam (Signature)"
 
     prev = preview_writer(PreviewWriterRequest(checkpoint="hand.pt", writer="sam", text="Quick fox"))
     assert prev["writer"] == "sam"

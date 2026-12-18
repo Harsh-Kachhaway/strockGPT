@@ -61,3 +61,8 @@ From inside `pen_notebook/`:
 ```bash
 pytest
 ```
+
+## Credits
+
+- **PenGPT Model & 1,192-Author Weights**: [greydanus/pengpt](https://github.com/greydanus/pengpt) by Sam Greydanus
+- **PenGPT Studio & Fast CPU Engine**: [Harsh-Kachhaway/strockGPT](https://github.com/Harsh-Kachhaway/strockGPT) by Harsh Kachhaway
