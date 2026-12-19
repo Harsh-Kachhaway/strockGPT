@@ -60,6 +60,10 @@ const els = {
   notebookHistoryList: document.getElementById("notebookHistoryList"),
   historyCount: document.getElementById("historyCount"),
   statusPill: document.getElementById("statusPill"),
+  mobileStatusText: document.getElementById("mobileStatusText"),
+  mobileModelSub: document.getElementById("mobileModelSub"),
+  mobileNewBtn: document.getElementById("mobileNewBtn"),
+  pagesViewport: document.getElementById("pagesViewport"),
   paperSelect: document.getElementById("paperSelect"),
   paperToneSelect: document.getElementById("paperToneSelect"),
   spreadBtn: document.getElementById("spreadBtn"),
@@ -222,6 +226,8 @@ function getSelectedModel() {
 function setStatus(text, kind = "") {
   els.statusPill.textContent = text;
   els.statusPill.className = "sb-sub" + (kind ? ` ${kind}` : "");
+  els.mobileStatusText.textContent = text;
+  els.mobileStatusText.className = "mobile-status-dot" + (kind ? ` ${kind}` : "");
 }
 
 function writerDisplayName(w, short = false) {
@@ -234,7 +240,9 @@ function updateContextLabel() {
   const writer = els.writerSelect.value || "default";
   const pName = els.providerSelect.options[els.providerSelect.selectedIndex]?.textContent?.split(" ")[0] || els.providerSelect.value;
   const mName = getSelectedModel();
-  els.activeContext.textContent = `${pName}${mName ? ` · ${mName}` : ""} · ${writerDisplayName(writer, true)}`;
+  const summary = `${pName}${mName ? ` · ${mName}` : ""} · ${writerDisplayName(writer, true)}`;
+  els.activeContext.textContent = summary;
+  els.mobileModelSub.textContent = summary;
 }
 
 function updateSpreadLayout() {
@@ -636,7 +644,8 @@ function loadNotebookFromHistory(id) {
   });
   updateSpreadLayout();
   renderHistoryList();
-  setStatus(`Loaded • P${state.pages.length} • ${state.wordCount}w`);
+  setStatus(`Loaded · P${state.pages.length} · ${state.wordCount}w`);
+  if (window.innerWidth <= 780) setSidebarOpen(false);
 }
 
 function deleteHistoryEntry(id, e) {
@@ -1159,7 +1168,17 @@ els.openSidebarBtn.onclick = () => setSidebarOpen(true);
 els.closeSidebarBtn.onclick = () => setSidebarOpen(false);
 els.activeContext.onclick = () => setSidebarOpen(true);
 els.railNewBtn.onclick = createNewNotebook;
-els.newNotebookBtn.onclick = createNewNotebook;
+els.newNotebookBtn.onclick = () => {
+  createNewNotebook();
+  if (window.innerWidth <= 780) setSidebarOpen(false);
+};
+els.mobileNewBtn.onclick = createNewNotebook;
+els.pagesViewport.onclick = () => {
+  if (window.innerWidth <= 780) {
+    if (els.leftSidebar.classList.contains("is-open")) setSidebarOpen(false);
+    if (els.tuneDock.classList.contains("is-open")) setTuneOpen(false);
+  }
+};
 els.railThemeBtn.onclick = cycleTheme;
 els.themeBtn.onclick = cycleTheme;
 
@@ -1272,8 +1291,13 @@ async function init() {
   const s = state.saved;
   if (typeof s.spread2 === "boolean") state.spread2 = s.spread2;
   if (Array.isArray(s.starredWriters)) state.starredWriters = s.starredWriters;
-  if (typeof s.sidebarOpen === "boolean") els.leftSidebar.classList.toggle("is-open", s.sidebarOpen);
-  if (typeof s.mdOpen === "boolean") els.liveMdPanel.classList.toggle("is-open", s.mdOpen);
+  if (window.innerWidth <= 780) {
+    els.leftSidebar.classList.remove("is-open");
+    els.liveMdPanel.classList.remove("is-open");
+  } else {
+    if (typeof s.sidebarOpen === "boolean") els.leftSidebar.classList.toggle("is-open", s.sidebarOpen);
+    if (typeof s.mdOpen === "boolean") els.liveMdPanel.classList.toggle("is-open", s.mdOpen);
+  }
 
   resetPages();
   renderHistoryList();

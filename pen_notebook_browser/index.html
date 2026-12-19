@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#080b09" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#edf4ef" media="(prefers-color-scheme: light)" />
+  <meta name="description" content="PenGPT Studio — A 100% browser-side AI handwriting notebook powered by PenGPT (1,192 human styles), local Ollama, OpenRouter, Groq, OpenAI, Claude, and Gemini." />
+  <meta property="og:title" content="PenGPT Studio — AI Handwriting Notebook" />
+  <meta property="og:description" content="Ask local Ollama or cloud APIs and watch structured Markdown notes get written live in 1,192 real human handwriting styles right in your browser." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="./favicon.svg" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="PenGPT Studio — AI Handwriting Notebook" />
+  <meta name="twitter:description" content="100% browser-side generative handwriting AI notebook with 1,192 author styles, Ollama, OpenRouter, Groq, OpenAI, Claude &amp; Gemini." />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="apple-touch-icon" href="./favicon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <script>
+    try {
+      var savedScheme = localStorage.getItem("color-scheme");
+      if (savedScheme === "light" || savedScheme === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch (e) {}
+  </script>
+  <title>PenGPT Studio — AI Handwriting Notebook</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="preload">
+  <div id="fileProtoWarn" style="display:none;position:fixed;inset:16px 16px auto;z-index:999;padding:12px 16px;border-radius:12px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;font:600 13px/1.4 system-ui,sans-serif;">
+    Browser security blocks Web Workers on <code>file://</code> URLs. Run <code>python -m http.server 8097</code> inside <code>pen_notebook_browser</code> and open <code>http://127.0.0.1:8097</code>.
+  </div>
+  <script>
+    if (location.protocol === "file:") {
+      document.getElementById("fileProtoWarn").style.display = "block";
+    }
+  </script>
+
+  <div class="studio-shell" id="studioShell">
+    <!-- Left Morphing Sidebar -->
+    <aside id="leftSidebar" class="left-sidebar is-open" aria-label="Workspace Sidebar">
+      <div class="rail-collapsed" title="Open PenGPT Studio">
+        <button id="openSidebarBtn" class="rail-icon-btn rail-brand-btn" type="button" title="Open PenGPT Studio" aria-label="Open PenGPT Studio">
+          <svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M14 48.5H50" stroke="currentColor" stroke-opacity="0.28" stroke-width="2.5" stroke-linecap="round"/>
+            <rect x="15.5" y="14.5" width="5" height="5" rx="1.2" transform="rotate(45 18 17)" fill="currentColor" fill-opacity="0.85"/>
+            <rect x="25.5" y="11.5" width="4.2" height="4.2" rx="1" transform="rotate(45 27.6 13.6)" fill="currentColor" fill-opacity="0.6"/>
+            <path d="M18 26 C 24 14, 42 15, 34 28 C 28 38, 17 39, 24 45 C 30.5 50.5, 41 42.5, 47 33" stroke="currentColor" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="47" cy="33" r="4" fill="currentColor"/>
+          </svg>
+        </button>
+        <button id="railNewBtn" class="rail-icon-btn" type="button" title="New notebook" aria-label="New notebook">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button id="railThemeBtn" class="rail-icon-btn" type="button" title="Toggle Dark / Light theme" aria-label="Toggle theme">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <div class="rail-vertical-label" aria-hidden="true">PENGPT STUDIO</div>
+      </div>
+
+      <div class="sidebar-expanded">
+        <div class="sb-header">
+          <div class="sb-brand">
+            <div class="sb-logo" title="Tokens-to-Ink Mark: discrete AI tokens flowing into one continuous human stroke" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 64 64" fill="none">
+                <path d="M14 48.5H50" stroke="currentColor" stroke-opacity="0.28" stroke-width="2.5" stroke-linecap="round"/>
+                <rect x="15.5" y="14.5" width="5" height="5" rx="1.2" transform="rotate(45 18 17)" fill="currentColor" fill-opacity="0.9"/>
+                <rect x="25.5" y="11.5" width="4.2" height="4.2" rx="1" transform="rotate(45 27.6 13.6)" fill="currentColor" fill-opacity="0.65"/>
+                <path d="M18 26 C 24 14, 42 15, 34 28 C 28 38, 17 39, 24 45 C 30.5 50.5, 41 42.5, 47 33" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="47" cy="33" r="3.6" fill="currentColor"/>
+              </svg>
+            </div>
+            <div class="sb-titles">
+              <span class="sb-name">PenGPT Studio</span>
+              <span class="sb-sub" id="statusPill">Loading weights...</span>
+            </div>
+          </div>
+
+          <div class="sb-header-btns">
+            <button id="toggleSearchBtn" class="icon-chip" type="button" title="Search notebooks" aria-label="Search notebooks">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            </button>
+            <button id="closeSidebarBtn" class="icon-chip" type="button" title="Collapse sidebar" aria-label="Collapse sidebar">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="notebookSearchWrap" class="sb-search-wrap hidden">
+          <input id="notebookSearchInput" type="text" placeholder="Search previously run notebooks..." />
+        </div>
+
+        <div class="sb-scroll">
+          <div class="sb-actions">
+            <button id="newNotebookBtn" class="primary-pill-btn" type="button">
+              <span>+ New Notebook</span>
+            </button>
+
+            <div class="sb-section-head">
+              <span>Previously Run Notebooks</span>
+              <span id="historyCount" class="count-badge">0</span>
+            </div>
+            <div id="notebookHistoryList" class="history-list">
+              <div class="history-empty">Your written notebooks appear here.</div>
+            </div>
+          </div>
+
+          <div class="sb-feature-pills">
+            <div class="feature-row">
+              <select id="paperSelect" class="sb-select-sm" title="Paper rule style">
+                <option value="blank" selected>Plain Sheet</option>
+                <option value="ruled">Ruled Paper</option>
+                <option value="dotted">Dotted Grid</option>
+              </select>
+              <select id="paperToneSelect" class="sb-select-sm" title="Paper tone">
+                <option value="auto">Auto Paper</option>
+                <option value="cream">Cream Paper</option>
+                <option value="dark">Obsidian Paper</option>
+              </select>
+            </div>
+            <div class="feature-row">
+              <button id="spreadBtn" class="feature-btn active" type="button">2-Page Spread</button>
+              <button id="themeBtn" class="feature-btn" type="button" title="Cycle theme: System / Dark / Light">Theme: Auto</button>
+            </div>
+            <div class="feature-row export-row">
+              <button id="exportPdfBtn" class="feature-btn accent-outline" type="button" title="Export handwritten notebook pages as PDF">Export PDF</button>
+              <button id="exportSvgBtn" class="feature-btn" type="button" title="Download static vector SVG">Save SVG</button>
+              <button id="exportTimelapseBtn" class="feature-btn" type="button" title="Download animated timelapse SVG">Timelapse</button>
+            </div>
+          </div>
+
+          <!-- Card 1: AI Provider (Local & Cloud APIs + System Prompt) -->
+          <section class="sb-card">
+            <div class="sb-card-title">AI Provider (Local &amp; APIs)</div>
+            <div class="field">
+              <label for="providerSelect">Provider</label>
+              <select id="providerSelect">
+                <option value="ollama">Ollama (Local)</option>
+                <option value="local_openai">LM Studio / Local OpenAI</option>
+                <option value="openrouter">OpenRouter API</option>
+                <option value="groq">Groq API</option>
+                <option value="openai">OpenAI API</option>
+                <option value="deepseek">DeepSeek API</option>
+                <option value="anthropic">Anthropic Claude API</option>
+                <option value="gemini">Google Gemini API</option>
+                <option value="custom_openai">Custom OpenAI Endpoint</option>
+              </select>
+            </div>
+            <div class="field" id="baseUrlField">
+              <label for="baseUrlInput">Endpoint URL</label>
+              <input id="baseUrlInput" type="text" placeholder="http://127.0.0.1:11434" />
+            </div>
+            <div class="field" id="apiKeyField">
+              <label for="apiKeyInput">API Key <span>Browser only</span></label>
+              <input id="apiKeyInput" type="password" placeholder="Stored only in this browser" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="modelInput">Model</label>
+              <div class="input-with-btn">
+                <select id="modelSelect" class="hidden"></select>
+                <input id="modelInput" type="text" placeholder="e.g. qwen2.5:3b" />
+                <button id="refreshModelsBtn" class="mini-btn" type="button">Refresh</button>
+                <button id="testAiBtn" class="mini-btn" type="button" title="Run live POST chat diagnostic">Test</button>
+              </div>
+              <p class="hint" id="providerHint">Runs Ollama directly from your browser.</p>
+            </div>
+
+            <div class="field">
+              <label for="systemPromptInput">
+                <span>System Prompt</span>
+                <button id="resetSystemPromptBtn" class="inline-link-btn" type="button">Reset</button>
+              </label>
+              <textarea id="systemPromptInput" class="sys-prompt-box" rows="3" placeholder="Tell the AI how to structure or answer your notes..."></textarea>
+              <div class="preset-chips">
+                <button class="preset-chip" data-sys="concise" type="button">Concise</button>
+                <button class="preset-chip" data-sys="detailed" type="button">Detailed</button>
+                <button class="preset-chip" data-sys="bullets" type="button">Bullets</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Card 2: PenGPT In-Browser Model & Author Finder -->
+          <section class="sb-card">
+            <div class="sb-card-title">PenGPT Web Model &amp; Author</div>
+            <div class="field">
+              <label for="checkpointSelect">Model Pack <span id="modelPackSize"></span></label>
+              <select id="checkpointSelect"></select>
+            </div>
+            <div class="field">
+              <label for="writerSelect">Author Style <span id="writerCountLabel"></span></label>
+              <input id="writerFilter" type="text" placeholder="Search 1,192 authors..." style="margin-bottom:6px;" />
+              <select id="writerSelect"></select>
+              <div class="writer-controls">
+                <button id="prevWriterBtn" class="mini-btn" type="button">&larr; Prev</button>
+                <button id="nextWriterBtn" class="mini-btn" type="button">Next &rarr;</button>
+                <button id="randWriterBtn" class="mini-btn" type="button">Shuffle</button>
+                <button id="starWriterBtn" class="mini-btn" type="button" title="Save favorite author">&#9734;</button>
+              </div>
+              <div class="writer-preview-box">
+                <canvas id="writerPreviewCanvas" width="300" height="62"></canvas>
+              </div>
+            </div>
+          </section>
+
+          <!-- Brand Story & Credits -->
+          <footer class="sb-credits">
+            <div class="credits-title">About &amp; Credits</div>
+            <p class="credits-story">
+              <strong>The Mark:</strong> Two discrete AI token diamonds dissolve into one continuous, living ink curve — representing machine thought becoming human handwriting.
+            </p>
+            <p class="credits-line">
+              Handwriting model &amp; 1,192-author weights by
+              <a href="https://github.com/greydanus/pengpt" target="_blank" rel="noopener noreferrer">Sam Greydanus (PenGPT)</a>
+            </p>
+            <p class="credits-line">
+              PenGPT Studio Browser Edition by
+              <a href="https://github.com/Harsh-Kachhaway/strockGPT" target="_blank" rel="noopener noreferrer">Harsh Kachhaway</a>
+            </p>
+          </footer>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Stage -->
+    <main class="center-stage">
+      <header class="mobile-topbar" aria-label="Mobile Studio Header">
+        <div class="mobile-brand-slot">
+          <div class="mobile-title-row">
+            <span class="mobile-brand-name">PenGPT Studio</span>
+            <span class="mobile-status-dot" id="mobileStatusText">Loading...</span>
+          </div>
+          <span class="mobile-model-sub" id="mobileModelSub">Ollama · hand.penpack</span>
+        </div>
+        <button id="mobileNewBtn" class="mobile-new-btn" type="button" title="New notebook">New</button>
+      </header>
+
+      <div class="pages-viewport" id="pagesViewport">
+        <div id="pagesColumn" class="pages-column"></div>
+      </div>
+
+      <div class="compose-dock">
+        <div class="compose-bar">
+          <div class="compose-input-row">
+            <textarea
+              id="promptInput"
+              rows="1"
+              placeholder="Write your question here..."
+            ></textarea>
+            <button id="writeBtn" class="write-btn" type="button">Write</button>
+          </div>
+          <div class="compose-footer">
+            <span class="compose-hint" id="composeHint">100% browser-side handwriting · zero backend server</span>
+            <div class="compose-footer-actions">
+              <button id="quickPdfBtn" class="pdf-corner-btn" type="button" title="Export handwritten notes as PDF">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+                <span>Export PDF</span>
+              </button>
+              <span class="model-corner-chip" id="activeContext" title="Active AI & PenGPT model">Ollama · hand.penpack</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Morphing AI Notes Panel (Preview + Editable Markdown + .md Import + Write to Ink) -->
+    <aside id="liveMdPanel" class="right-md-panel" aria-label="AI Notes">
+      <button id="mdPanelToggle" class="md-rail-handle" type="button" title="Open AI Notes">
+        <span class="pulse-dot" id="mdPulseDot"></span>
+        <span class="md-rail-text">AI NOTES</span>
+      </button>
+
+      <div class="md-panel-expanded">
+        <div class="md-panel-head">
+          <div class="md-head-title">
+            <span class="pulse-dot" id="mdPulseDotOpen"></span>
+            <span>AI Notes</span>
+          </div>
+          <div class="md-head-actions">
+            <input id="mdFileInput" type="file" accept=".md,.markdown,.txt" class="hidden" />
+            <button id="mdImportBtn" class="mini-chip" type="button" title="Import a .md file">Import .md</button>
+            <button id="mdEditToggleBtn" class="mini-chip" type="button" title="Edit Markdown directly">Edit</button>
+            <button id="mdWriteInkBtn" class="mini-chip accent-chip" type="button" title="Write these Markdown notes onto notebook pages">Write Ink</button>
+            <button id="mdCopyBtn" class="mini-chip" type="button" title="Copy Markdown">Copy</button>
+            <button id="mdCloseBtn" class="icon-chip" type="button" title="Collapse AI Notes" aria-label="Collapse AI Notes">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="mdPreviewBody" class="md-preview-body">
+          <div class="md-empty">Ask a question, edit notes, or import a <code>.md</code> file to write onto your notebook.</div>
+        </div>
+        <textarea id="mdEditorInput" class="md-editor-input hidden" placeholder="# Title&#10;Write or paste Markdown here, or click Import .md — then click Write Ink!"></textarea>
+      </div>
+    </aside>
+
+    <!-- Morphing Pen Dynamics Settings -->
+    <div id="tuneDock" class="tune-dock">
+      <button id="tuneTriggerBtn" class="tune-trigger" type="button" title="Pen Speed, Variation & Drift">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+        <span>Settings</span>
+      </button>
+
+      <div class="tune-card">
+        <div class="tune-head">
+          <span>Pen Dynamics</span>
+          <button id="tuneCloseBtn" class="icon-chip" type="button" aria-label="Close pen dynamics">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="field">
+          <label for="speedRange">Pen Speed <span id="speedVal">12x</span></label>
+          <input id="speedRange" type="range" min="2" max="25" step="1" value="12" />
+        </div>
+        <div class="field">
+          <label for="tempRange">Style Variation <span id="tempVal">0.45</span></label>
+          <input id="tempRange" type="range" min="0" max="1.0" step="0.05" value="0.45" />
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="jitterRange">Human Drift <span id="jitterVal">1.0</span></label>
+          <input id="jitterRange" type="range" min="0" max="1.8" step="0.1" value="1.0" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

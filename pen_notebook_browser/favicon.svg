@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#131e18"/>
+      <stop offset="100%" stop-color="#070a08"/>
+    </linearGradient>
+    <linearGradient id="inkGrad" x1="16" y1="16" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a7f3d0"/>
+      <stop offset="55%" stop-color="#4ade80"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bgGrad)" stroke="#6ee7b7" stroke-opacity="0.28" stroke-width="1.5"/>
+  <!-- Subtle ruled paper horizon -->
+  <path d="M14 48.5H50" stroke="#6ee7b7" stroke-opacity="0.22" stroke-width="1.75" stroke-linecap="round"/>
+  <!-- Discrete AI thought-token nodes -->
+  <rect x="15.5" y="14.5" width="4.5" height="4.5" rx="1.1" transform="rotate(45 17.75 16.75)" fill="#a7f3d0" fill-opacity="0.9"/>
+  <rect x="25.5" y="11.5" width="3.8" height="3.8" rx="1" transform="rotate(45 27.4 13.4)" fill="#4ade80" fill-opacity="0.75"/>
+  <!-- Unbroken cursive ink flow emerging from tokens -->
+  <path d="M18 26 C 24 14, 42 15, 34 28 C 28 38, 17 39, 24 45 C 30.5 50.5, 41 42.5, 47 33"
+        stroke="url(#inkGrad)" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Living ink tip spark -->
+  <circle cx="47" cy="33" r="5.6" fill="#4ade80" fill-opacity="0.22"/>
+  <circle cx="47" cy="33" r="2.6" fill="#ecfdf5"/>
+</svg>

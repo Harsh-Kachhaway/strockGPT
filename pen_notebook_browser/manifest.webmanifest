@@ -1,0 +1,17 @@
+{
+  "name": "PenGPT Studio",
+  "short_name": "PenGPT",
+  "description": "100% browser-side AI handwriting studio with 1,192 human styles, local Ollama & cloud APIs.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#080b09",
+  "theme_color": "#080b09",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

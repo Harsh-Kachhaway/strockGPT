@@ -80,9 +80,9 @@
           <div class="sb-feature-pills">
             <div class="feature-row">
               <select id="paperSelect" class="sb-select-sm" title="Paper rule style">
+                <option value="blank" selected>Plain Sheet</option>
                 <option value="ruled">Ruled Paper</option>
                 <option value="dotted">Dotted Grid</option>
-                <option value="blank">Plain Sheet</option>
               </select>
               <select id="paperToneSelect" class="sb-select-sm" title="Paper tone">
                 <option value="auto">Auto Paper</option>
@@ -171,8 +171,19 @@
       </div>
     </aside>
 
-    <!-- Center Stage: Notebook Spread + Gemini-style Bottom Prompt Bar -->
+    <!-- Center Stage: Mobile Header + Notebook Spread + Bottom Prompt Bar -->
     <main class="center-stage">
+      <header class="mobile-topbar" aria-label="Mobile Studio Header">
+        <div class="mobile-brand-slot">
+          <div class="mobile-title-row">
+            <span class="mobile-brand-name">PenGPT Studio</span>
+            <span class="mobile-status-dot" id="mobileStatusText">Ready</span>
+          </div>
+          <span class="mobile-model-sub" id="mobileModelSub">Ollama · hand.pt</span>
+        </div>
+        <button id="mobileNewBtn" class="mobile-new-btn" type="button" title="New notebook">New</button>
+      </header>
+
       <div class="pages-viewport" id="pagesViewport">
         <div id="pagesColumn" class="pages-column"></div>
       </div>

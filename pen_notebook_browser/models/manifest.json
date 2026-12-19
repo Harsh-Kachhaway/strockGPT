@@ -1,0 +1,62 @@
+{
+  "defaultModel": "hand.penpack",
+  "models": [
+    {
+      "id": "hand.penpack",
+      "label": "hand",
+      "file": "hand.penpack",
+      "sizeBytes": 6217816,
+      "writers": 1192,
+      "defaultWriter": "rs8ap",
+      "writerLabels": {
+        "rs8ap": "Neat Lecture",
+        "sam": "Sam (Signature)",
+        "1sq5x": "Clean Notebook",
+        "ggk4s": "Architect Hand",
+        "5ssox": "Study Notes",
+        "klpj2": "Minimalist Print",
+        "ws5ss": "Flowing Cursive",
+        "zonnm": "Editorial Script",
+        "1bdma": "Fast Lecture",
+        "atpf1": "Pocket Journal",
+        "6vmbj": "Fountain Pen",
+        "cmig9": "Sharp Pen"
+      },
+      "asciiOnly": true
+    },
+    {
+      "id": "harsh.penpack",
+      "label": "harsh",
+      "file": "harsh.penpack",
+      "sizeBytes": 463820,
+      "writers": 2,
+      "defaultWriter": "sam",
+      "writerLabels": {
+        "sam": "Sam (Signature)"
+      },
+      "asciiOnly": true
+    },
+    {
+      "id": "cursive.penpack",
+      "label": "cursive",
+      "file": "cursive.penpack",
+      "sizeBytes": 463748,
+      "writers": 1,
+      "defaultWriter": "sam",
+      "writerLabels": {
+        "sam": "Sam (Signature)"
+      },
+      "asciiOnly": true
+    },
+    {
+      "id": "hindi.penpack",
+      "label": "hindi",
+      "file": "hindi.penpack",
+      "sizeBytes": 1834004,
+      "writers": 2,
+      "defaultWriter": "synth_hi",
+      "writerLabels": {},
+      "asciiOnly": false
+    }
+  ]
+}
