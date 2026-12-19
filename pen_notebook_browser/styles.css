@@ -421,6 +421,7 @@ body.preload *::after {
 
 .feature-btn:hover, .sb-select-sm:hover {
   background: var(--surface-3);
+  border-color: var(--border-strong);
 }
 .feature-btn.accent-outline {
   border-color: var(--accent);
@@ -430,8 +431,6 @@ body.preload *::after {
 .feature-btn.accent-outline:hover {
   background: var(--accent);
   color: var(--accent-fg);
-}
-  border-color: var(--border-strong);
 }
 
 .feature-btn.active {
@@ -1337,29 +1336,34 @@ body.preload *::after {
     transform-origin: top right;
   }
 
-  /* Mobile AI Notes Panel: slim bar above prompt, morphs upward */
+  /* Mobile AI Notes Panel: slim bar above prompt, morphs upward to fit content */
   .right-md-panel {
     top: auto;
     left: 12px;
     right: 12px;
-    bottom: 92px;
+    bottom: var(--mobile-md-bottom, 128px);
     width: auto;
-    height: 34px;
+    height: auto;
+    min-height: 34px;
+    max-height: 34px;
     border-radius: 14px;
     z-index: 28;
     transition:
-      height var(--morph-dur) var(--morph-ease),
+      max-height var(--morph-dur) var(--morph-ease),
+      bottom 180ms var(--morph-ease),
       border-radius var(--morph-dur) var(--morph-ease),
       box-shadow var(--morph-dur) var(--morph-ease);
   }
 
   .right-md-panel.is-open {
     width: auto;
-    height: min(44dvh, 330px);
+    height: auto;
+    max-height: min(36dvh, 250px);
     border-radius: 18px;
   }
 
   .md-rail-handle {
+    height: 34px;
     flex-direction: row;
     gap: 8px;
     padding: 0 14px;
@@ -1373,16 +1377,53 @@ body.preload *::after {
 
   .md-panel-expanded {
     width: 100%;
+    height: auto;
+    max-height: inherit;
     transform: translateY(10px);
+  }
+
+  .right-md-panel:not(.is-open) .md-panel-expanded {
+    height: 0;
+    overflow: hidden;
   }
 
   .right-md-panel.is-open .md-panel-expanded {
     transform: translateY(0);
   }
 
+  .md-panel-head {
+    padding: 8px 10px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .md-head-actions {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .mini-chip {
+    height: 24px;
+    padding: 0 6px;
+    font-size: 10.5px;
+  }
+
+  .md-preview-body {
+    flex: 0 1 auto;
+    padding: 10px 12px 12px;
+    max-height: calc(min(36dvh, 250px) - 50px);
+  }
+
+  .md-editor-input {
+    flex: 0 1 auto;
+    min-height: 96px;
+    max-height: calc(min(36dvh, 250px) - 50px);
+    padding: 10px 12px;
+  }
+
   /* Mobile Canvas & Bottom Prompt Bar */
   .pages-viewport {
-    padding: 6px 12px 144px 12px;
+    padding: 6px 12px calc(var(--mobile-md-bottom, 128px) + 48px) 12px;
   }
 
   .compose-dock {

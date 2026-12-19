@@ -1701,10 +1701,22 @@ async function selectModelPack(packId, preferredWriter = null) {
   setStatus(res.cached ? "Ready (cached)" : "Ready");
 }
 
+function syncMobileBottomOffset() {
+  const dock = document.querySelector(".compose-dock");
+  if (!dock) return;
+  if (window.innerWidth <= 780) {
+    const h = Math.ceil(dock.getBoundingClientRect().height + 20);
+    document.documentElement.style.setProperty("--mobile-md-bottom", `${h}px`);
+  } else {
+    document.documentElement.style.removeProperty("--mobile-md-bottom");
+  }
+}
+
 function autoResizeTextarea() {
   const ta = els.promptInput;
   ta.style.height = "auto";
   ta.style.height = Math.min(ta.scrollHeight, 140) + "px";
+  syncMobileBottomOffset();
 }
 
 // ---------- Morphing Panels & Events ----------
@@ -1954,7 +1966,14 @@ async function init() {
 
   requestAnimationFrame(() => {
     document.body.classList.remove("preload");
+    syncMobileBottomOffset();
   });
+
+  const dock = document.querySelector(".compose-dock");
+  if (dock && typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(syncMobileBottomOffset).observe(dock);
+  }
+  window.addEventListener("resize", syncMobileBottomOffset);
 }
 
 init().catch((err) => {
